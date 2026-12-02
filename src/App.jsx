@@ -1,7 +1,8 @@
+import EditorTextoPRO from './EditorTextoPRO.jsx'
+import LeitorLC2D from './LeitorLC2D.jsx'
 import { flushSync } from 'react-dom'
 import { organizarLeitura } from './organizarLeitura.mjs'
 import EditorImagem from './EditorImagem.jsx'
-import {Icones} from './Codigos.jsx'
 import GeradorCodigos from './GeradorCodigos.jsx'
 import TesteImpressao from './TesteImpressao.jsx'
 import { Fragment, useEffect, useRef, useState } from 'react'
@@ -20,7 +21,47 @@ const RELE_WRITE_UUID = '0000fff2-0000-1000-8000-00805f9b34fb'
 const sleep = (ms) => new Promise(resolve => setTimeout(resolve, ms))
 
 const iconPaths = {"save": "M4 3h14l3 3v15H3V3h1 M7 3v7h10V3 M7 21v-8h10v8", "folder": "M3 6h7l2 3h9v11H3z", "send": "M3 10l18-7-7 18-4-8z M10 13L21 3", "trash": "M4 6h16 M9 6V3h6v3 M6 6l1 15h10l1-15 M10 10v7 M14 10v7", "texto": "M5 5h14 M12 5v14 M8 19h8 M5 5v3 M19 5v3", "variaveis": "M9 3H7l-1 7-3 2 3 2 1 7h2 M15 3h2l1 7 3 2-3 2-1 7h-2", "codigos": "M3 4v16 M6 4v16 M10 4v16 M12 4v16 M16 4v16 M21 4v16", "imagens": "M3 3h18v18H3z M3 17l6-6 4 4 3-3 5 5 M7 7h2v2H7z", "grid": "M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z", "novo": "M5 3h10l4 4v7 M5 3v18h8 M15 3v5h4 M8 12h7 M18 15v8 M14 19h8", "printer": "M6 8V3h12v5 M6 17H3V8h18v9h-3 M6 14h12v7H6z M17 11h1"}
+Object.assign(iconPaths,{link:'M10 13l4-4 M8 16l-2 2a4 4 0 0 1-6-6l5-5a4 4 0 0 1 6 0 M16 8l2-2a4 4 0 0 1 6 6l-5 5a4 4 0 0 1-6 0',list:'M9 6h12 M9 12h12 M9 18h12 M3 6l1 1 2-2 M3 12l1 1 2-2 M3 18l1 1 2-2',settings:'M12 2v4 M12 18v4 M2 12h4 M18 12h4 M5 5l3 3 M16 16l3 3 M5 19l3-3 M16 8l3-3 M12 8a4 4 0 1 0 0 8a4 4 0 1 0 0-8'});
+const moreButton={display:'flex',flexDirection:'column',alignItems:'center',justifyContent:'center',gap:5,minHeight:70,width:'100%',minWidth:0,borderRadius:7,whiteSpace:'normal',fontSize:11,background:'linear-gradient(#244ce8,#1035cf)'};
 function Icon({name}) { return <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d={iconPaths[name] || iconPaths.grid}/></svg> }
+
+
+const gruposIconesPRO = {'Setas e direção':'← ↑ → ↓ ↔ ↕ ↖ ↗ ↘ ↙','Marcação e formas':'✓ ✗ ★ ☆ ● ○ ▲ △ ■ □ ◆ ◇','Embalagem e manuseio':'⚠ ♻ ☂ ↑↑ ⚡','Segurança e indústria':'⚠ ⚡ ☠ ☢ ☣ ⊘ !','Embalagem adicional':'♻ ☂ ↑↑ ☀ ❄ ♨ ⌛','Unidades e medidas':'° °C ± Ø × µ ² ³ ≤ ≥','Identificação':'№ # © ® ™ %'}
+const nomesIconesPRO = {'←':'Esquerda','↑':'Acima','→':'Direita','↓':'Abaixo','↔':'Horizontal','↕':'Vertical','↖':'Diagonal superior esquerda','↗':'Diagonal superior direita','↘':'Diagonal inferior direita','↙':'Diagonal inferior esquerda','✓':'Correto','✗':'Incorreto','★':'Estrela cheia','☆':'Estrela vazada','●':'Círculo cheio','○':'Círculo vazado','▲':'Triângulo cheio','△':'Triângulo vazado','■':'Quadrado cheio','□':'Quadrado vazado','◆':'Losango cheio','◇':'Losango vazado','⚠':'Atenção','♻':'Reciclagem','☂':'Proteger da umidade','↑↑':'Este lado para cima','⚡':'Risco elétrico','☠':'Tóxico','☢':'Radioatividade','☣':'Risco biológico','⊘':'Proibido','!':'Atenção','☀':'Sol','❄':'Frio','♨':'Calor','⌛':'Tempo','°':'Grau','°C':'Graus Celsius','±':'Mais ou menos','Ø':'Diâmetro','×':'Multiplicação','µ':'Micro','²':'Quadrado','³':'Cubo','≤':'Menor ou igual','≥':'Maior ou igual','№':'Número','#':'Identificação','©':'Direitos autorais','®':'Marca registrada','™':'Marca comercial','%':'Porcentagem'}
+function IconesPRO({onSymbol,onBitmap,disabled,onBack}) {
+ const [categoria,C]=useState('Todos'),[busca,B]=useState(''),[sel,S]=useState(null),[pct,P]=useState(100),[prev,V]=useState(null),[erro,E]=useState('');
+ const [meus,M]=useState(()=>{try{const a=JSON.parse(localStorage.getItem('ct120.meusIcones.v1')||'[]');return Array.isArray(a)?a:[]}catch{return []}});
+ const file=useRef(null),canvas=useRef(null);
+ const norm=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+ const select=i=>{S(i);P(100);V(null);E('')};
+ const persist=a=>{try{localStorage.setItem('ct120.meusIcones.v1',JSON.stringify(a));M(a);return true}catch(e){E(e.message);return false}};
+ const draw=async(i,n)=>{const c=document.createElement('canvas'),x=c.getContext('2d');let im,w,h;if(i.preview){im=new Image();im.src=i.preview;await im.decode();w=im.naturalWidth;h=im.naturalHeight}else{x.font='48px Arial, sans-serif';w=Math.ceil(x.measureText(i.symbol).width)+8;h=64}const f=Math.min(n/100,480/w,240/h);c.width=Math.max(1,Math.round(w*f));c.height=Math.max(1,Math.round(h*f));x.fillStyle='white';x.fillRect(0,0,c.width,c.height);if(im){x.imageSmoothingEnabled=false;x.drawImage(im,0,0,c.width,c.height)}else{x.scale(c.width/w,c.height/h);x.font='48px Arial, sans-serif';x.fillStyle='black';x.textBaseline='middle';x.fillText(i.symbol,4,h/2)}const d=x.getImageData(0,0,c.width,c.height);for(let j=0;j<d.data.length;j+=4){const v=.299*d.data[j]+.587*d.data[j+1]+.114*d.data[j+2]<128?0:255;d.data.set([v,v,v,255],j)}x.putImageData(d,0,0);return c};
+ useEffect(()=>{let active=true;canvas.current=null;V(null);if(sel)draw(sel,pct).then(c=>{if(active){canvas.current=c;V({url:c.toDataURL(),w:c.width,h:c.height})}}).catch(e=>{if(active)E(e.message)});return()=>{active=false}},[sel,pct]);
+ async function importar(e){const f=e.target.files?.[0];e.target.value='';if(!f)return;let u;try{if(f.size>10485760)throw Error('Limite de 10 MB');u=URL.createObjectURL(f);const c=await draw({preview:u},100);select({nome:f.name.replace(/\.[^.]+$/,'.bmp'),preview:c.toDataURL()})}catch(e){E('Não foi possível importar: '+e.message)}finally{if(u)URL.revokeObjectURL(u)}}
+ function salvar(){const nome=window.prompt('Nome do ícone',sel.nome.replace(/\.bmp$/i,''));if(!nome?.trim())return;const item={id:sel.id||crypto.randomUUID(),nome:nome.trim().replace(/\.bmp$/i,'')+'.bmp',preview:sel.id?sel.preview:canvas.current.toDataURL()};if(persist([...meus.filter(i=>i.id!==item.id),item])){select(item);C('Meus ícones');B('')}}
+ async function usar(){try{if(sel.symbol&&pct===100)onSymbol(sel.symbol);else onBitmap(await draw(sel,pct),sel.nome.replace(/\.bmp$/i,'')+'.bmp')}catch(e){E(e.message)}}
+ async function exportar(){try{const c=await draw(sel,pct),w=c.width,h=c.height,stride=Math.ceil(w/32)*4,b=new Uint8Array(62+stride*h),v=new DataView(b.buffer),d=c.getContext('2d').getImageData(0,0,w,h).data;b[0]=66;b[1]=77;v.setUint32(2,b.length,true);v.setUint32(10,62,true);v.setUint32(14,40,true);v.setInt32(18,w,true);v.setInt32(22,h,true);v.setUint16(26,1,true);v.setUint16(28,1,true);v.setUint32(34,stride*h,true);v.setUint32(46,2,true);b.set([255,255,255,0],58);for(let y=0;y<h;y++)for(let x=0;x<w;x++)if(d[(y*w+x)*4]>127)b[62+(h-1-y)*stride+(x>>3)]|=128>>(x%8);const f=new File([b],sel.nome.replace(/\.bmp$/i,'')+'.bmp',{type:'image/bmp'});if(navigator.canShare?.({files:[f]})){await navigator.share({files:[f]});return}const u=URL.createObjectURL(f),a=document.createElement('a');a.href=u;a.download=f.name;a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)}catch(e){if(e.name!=='AbortError')E(e.message)}}
+ const cats=['Todos',...Object.keys(gruposIconesPRO),'Meus ícones'];const entries=[...Object.entries(gruposIconesPRO).map(([g,s])=>[g,s.split(' ').map(symbol=>({symbol,nome:nomesIconesPRO[symbol]||symbol}))]),['Meus ícones',meus]];
+ const btn={background:'#1035cf',color:'white',border:0,borderRadius:7,padding:'10px 8px',fontWeight:700,fontSize:12};
+ return <div role="dialog" aria-label="Biblioteca de ícones PRO" style={{position:'fixed',inset:0,zIndex:9999,background:'#fff',color:'#172033',display:'flex',flexDirection:'column',gap:8,padding:'max(12px, env(safe-area-inset-top)) 12px max(12px, env(safe-area-inset-bottom))',boxSizing:'border-box'}}>
+ <h2 style={{margin:0,color:'#1035cf',fontSize:19}}>BIBLIOTECA DE ÍCONES PRO</h2><input type="search" placeholder="Pesquisar símbolo ou categoria" value={busca} onChange={e=>B(e.target.value)} style={{padding:10,border:'1px solid #1035cf',borderRadius:6,width:'100%',boxSizing:'border-box'}}/>
+ <div style={{display:'flex',overflowX:'auto',gap:5,flexShrink:0}}>{cats.map(g=><button key={g} style={{...btn,whiteSpace:'nowrap',background:categoria===g?'#fff':'#1035cf',color:categoria===g?'#1035cf':'white',border:'1px solid #1035cf'}} onClick={()=>C(g)}>{g}</button>)}</div>
+ <div style={{flex:1,minHeight:0,overflowY:'auto'}}>{entries.filter(([g])=>categoria==='Todos'||categoria===g).map(([g,items])=>{const list=items.filter(i=>norm(g+' '+i.nome+' '+(i.symbol||'')).includes(norm(busca)));return list.length>0&&<section key={g}><h3 style={{fontSize:14,color:'#1035cf',margin:'8px 0'}}>{g}</h3><div style={{display:'grid',gridTemplateColumns:'repeat(auto-fill,minmax(76px,1fr))',gap:5}}>{list.map(i=><button key={i.id||i.symbol} onClick={()=>select(i)} style={{background:'white',color:'black',border:sel&&(sel.id?sel.id===i.id:sel.symbol&&sel.symbol===i.symbol)?'2px solid #1035cf':'1px solid #cbd5e1',borderRadius:6,minHeight:70,padding:5,display:'flex',flexDirection:'column',alignItems:'center',justifyContent:'center'}}>{i.preview?<img src={i.preview} style={{maxWidth:'100%',maxHeight:36}}/>:<span style={{fontSize:27,fontFamily:'Arial, sans-serif'}}>{i.symbol}</span>}<span style={{fontSize:10}}>{i.nome}</span></button>)}</div></section>})}</div>
+ <div style={{display:'flex',alignItems:'center',gap:8,border:'1px solid #cbd5e1',borderRadius:6,padding:6,minHeight:42}}>{prev&&<img src={prev.url} style={{maxWidth:100,maxHeight:55,imageRendering:'pixelated'}}/>}<span style={{fontSize:12}}>{sel?.nome||'Selecione um ícone'} {prev&&` • ${prev.w} × ${prev.h} px`}</span></div>
+ <div style={{display:'flex',alignItems:'center',gap:5,fontSize:12}}><b>Tamanho</b><button style={btn} onClick={()=>P(n=>Math.max(10,n-5))}>−</button><input aria-label="Tamanho" type="range" min="10" max="500" step="5" value={pct} onChange={e=>P(+e.target.value)} style={{flex:1,minWidth:35}}/><button style={btn} onClick={()=>P(n=>Math.min(500,n+5))}>+</button><span>{pct}%</span><button style={btn} onClick={()=>P(100)}>Restaurar</button></div>
+ {erro&&<div style={{color:'#b91c1c',fontSize:12}}>{erro}</div>}<input ref={file} type="file" accept=".bmp,.png,.jpg,.jpeg,.svg" hidden onChange={importar}/><div style={{display:'grid',gridTemplateColumns:'repeat(3,minmax(0,1fr))',gap:5}}>{[['IMPORTAR ÍCONE',()=>file.current.click(),false],['SALVAR',salvar,!prev||!!sel?.id],['RENOMEAR',salvar,!sel?.id],['EXCLUIR',()=>{if(confirm('Excluir '+sel.nome+'?')&&persist(meus.filter(i=>i.id!==sel.id)))select(null)},!sel?.id],['EXPORTAR BMP',exportar,!prev],['VOLTAR',onBack,false],['USAR NA ÁREA DE TRABALHO',usar,!prev||disabled]].map(([label,fn,off],i)=><button key={label} disabled={off} onClick={fn} style={{...btn,opacity:off?.45:1,gridColumn:i===6?'1 / -1':undefined}}>{label}</button>)}</div></div>
+}
+
+function FerramentasTecnicas({onBitmap,onRelay,onBack,disabled}) {
+ const [aba,A]=useState(''),[val,V]=useState([]),[out,O]=useState('');
+ const configs={encoder:[['Diâmetro da roda (mm)','67.5'],['Pulsos por volta efetivos','2500'],['Velocidade da esteira (m/min)','60'],['Resolução desejada (DPI)','300']],tinta:[['Volume útil de tinta (ml)','42'],['Preço do cartucho (R$)','250'],['Pontos pretos por impressão','10000'],['Volume por ponto (pL, fabricante)','10']],regua:[['DPI horizontal configurado','300']]};
+ const abrir=a=>{A(a);V((configs[a]||[]).map(x=>x[1]));O('')};
+ const fmt=(n,d=2)=>n.toLocaleString('pt-BR',{minimumFractionDigits:d,maximumFractionDigits:d});
+ const btn={width:'100%',minHeight:44,margin:'4px 0'};
+ function imagem(i){const c=document.createElement('canvas');c.width=240;c.height=120;const x=c.getContext('2d');x.fillStyle='white';x.fillRect(0,0,240,120);x.fillStyle='black';for(let y=0;y<120;y++)for(let a=0;a<240;a++)if([y%4===0,a%4===0,a%3===0&&y%3===0,a>=10&&a<=229&&y>=10&&y<=109,a%12===0||y%12===0][i])x.fillRect(a,y,1,1);onBitmap(c,'diagnostico.bmp');}
+ function calcular(){try{const v=val.map(t=>Number(t.trim().replace(',','.')));if(v.some(n=>!Number.isFinite(n)||n<=0))throw Error('Informe valores positivos.');if(aba==='encoder'){const circ=Math.PI*v[0],rpm=v[2]*1000/circ;O(`Circunferência: ${fmt(circ)} mm\nRotação: ${fmt(rpm)} rpm\nFrequência: ${fmt(rpm*v[1]/60)} Hz\nResolução encoder: ${fmt(v[1]/circ)} pulsos/mm\nDPI equivalente: ${fmt(v[1]/circ*25.4)}\nPontos de impressão/s: ${fmt(v[2]*1000/60*v[3]/25.4)}`)}else if(aba==='tinta'){const consumo=v[2]*v[3]/1e9,total=v[0]/consumo;O(`Consumo teórico: ${fmt(consumo,6)} ml/impressão\nRendimento teórico: ${fmt(Math.floor(total),0)} impressões\nCusto de tinta: R$ ${fmt(v[1]/total,6)}/impressão\nNão inclui purgas, perdas ou múltiplas gotas por ponto.`)}else{const dpi=v[0];if(!Number.isInteger(dpi)||dpi<25||dpi>1200)throw Error('DPI inválido (25 a 1200).');const mm=Math.floor(470*25.4/dpi),w=Math.round(mm*dpi/25.4)+5,c=document.createElement('canvas');c.width=w;c.height=64;const x=c.getContext('2d');x.fillStyle='white';x.fillRect(0,0,w,64);x.fillStyle='black';x.fillRect(2,45,w-4,1);for(let n=0;n<=mm;n++){const a=2+Math.round(n*dpi/25.4),y=n%10===0?5:n%5===0?15:30;x.fillRect(a,y,1,46-y)}onBitmap(c,`regua-${mm}mm-${dpi}dpi.bmp`)}}catch(e){O(e.message)}}
+ return <div className="modal-overlay"><div className="variable-modal effect-modal" style={{maxHeight:'85dvh',overflowY:'auto'}}><h2>FERRAMENTAS TÉCNICAS</h2>{!aba?<>{[['DIAGNÓSTICO DE IMPRESSÃO','diag'],['RÉGUA DE CALIBRAÇÃO','regua'],['CALCULADORA INDUSTRIAL','encoder'],['RENDIMENTO DO CARTUCHO','tinta']].map(([n,a])=><button key={a} className="btn" style={btn} onClick={()=>abrir(a)}>{n}</button>)}<button className="btn" style={btn} disabled={disabled} onClick={()=>{if(window.confirm('Acionar impressão pelo relé LUCENAART-PRINT?'))onRelay()}}>ACIONAR RELÉ</button></>:aba==='diag'?<>{['Linhas horizontais','Linhas verticais','Pontos alternados','Área chapada','Grade'].map((n,i)=><button key={n} className="btn" style={btn} disabled={disabled} onClick={()=>imagem(i)}>{n}</button>)}</>:<><h3>{aba==='encoder'?'ENCODER E VELOCIDADE':aba==='tinta'?'ESTIMATIVA DE RENDIMENTO':'RÉGUA DE CALIBRAÇÃO'}</h3>{configs[aba].map(([n],i)=><label key={n} style={{display:'block',margin:'8px 0'}}>{n}<input style={{display:'block',width:'100%',boxSizing:'border-box'}} inputMode="decimal" value={val[i]} onChange={e=>V(a=>a.map((t,j)=>j===i?e.target.value:t))}/></label>)}<button className="btn" style={btn} disabled={disabled&&aba==='regua'} onClick={calcular}>{aba==='regua'?'GERAR':'CALCULAR'}</button>{out&&<pre style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>{out}</pre>}</>}<button className="btn" style={btn} onClick={()=>aba?abrir(''):onBack()}>VOLTAR</button></div></div>
+}
 
 function App() {
   const [qr, setQr] = useState(null)
@@ -29,12 +70,18 @@ function App() {
   }
   useEffect(() => { document.title = "CT 120 Destroyer" }, [])
   const [efeito, setEfeito] = useState("")
+  const [universalTool,setUniversalTool]=useState("Tamanho da letra")
+  const [universalAction,setUniversalAction]=useState(null)
+  const [universalTab,setUniversalTab]=useState(null)
+  function trocarUniversal(tab){setEfeito(tab==='text'?'normal':'');setUniversalTab(tab)}
+  const abasUniversal=(tab)=><div className="ct-universal-nav">{[['Editar imagem','image'],['Editar texto','text'],['Criar / editar desenho','draw']].map(([label,id])=><button key={id} className="btn" aria-pressed={tab===id} onClick={()=>trocarUniversal(id)}>{label}</button>)}</div>
   const [fonteEfeito, setFonteEfeito] = useState("Arial")
   const [boldE,setBoldE]=useState(false),[italicE,setItalicE]=useState(false),[sizeE,setSizeE]=useState(64),[strokeE,setStrokeE]=useState(1),[marginE,setMarginE]=useState(6),[extraMenu,setExtraMenu]=useState(''),[fonts,setFonts]=useState(()=>{try{return JSON.parse(localStorage.getItem('ct-fonts')||'[]')}catch{return []}})
   useEffect(()=>{fonts.forEach(async f=>{try{const face=await new FontFace(f.name,`url(${f.data})`).load();document.fonts.add(face)}catch{}})},[fonts])
   async function importFont(e, destino = "efeito"){const f=e.target.files?.[0];if(!f)return;try{const data=await new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=reject;r.readAsDataURL(f)});const name='CTFont'+Date.now();const face=await new FontFace(name,`url(${data})`).load();document.fonts.add(face);const next=[...fonts,{name,label:f.name,data}];localStorage.setItem('ct-fonts',JSON.stringify(next));setFonts(next);if(destino === "editor") setEdicaoTexto(atual=>atual?{...atual,estilo:{...atual.estilo,fontFamily:name}}:atual);else setFonteEfeito(name)}catch{setRetorno('Não foi possível importar a fonte.');if(destino === 'editor') window.alert('Não foi possível importar a fonte.')}e.target.value=''}
   const [status, setStatus] = useState('Desconectado')
   const [texto, setTexto] = useState('')
+  const [campoInicial,setCampoInicial]=useState(false)
   const [painel, setPainel] = useState('texto')
   const [modo, setModo] = useState('text')
   const [retorno, setRetorno] = useState('')
@@ -164,18 +211,25 @@ function App() {
     return {
       'data-peca':peca, draggable:false,
       onPointerDown(event){
-        if(event.currentTarget.tagName==='TEXTAREA'||enviando||!event.isPrimary||event.button!==0)return
+        if(enviando||!event.isPrimary||event.button!==0)return
+        if(event.currentTarget.tagName==='TEXTAREA' && event.pointerType==='mouse' && !event.altKey)return
         const el=event.currentTarget,r=el.getBoundingClientRect()
         if(peca.startsWith('imagem')){setImagemSelecionada(peca);el.focus({preventScroll:true});if(!['area','texto','variaveis'].includes(painel))setPainel('area')}
         else {setImagemSelecionada(false);setBlocoAtivo(peca)}
         inicioArraste.current={el,pointer:event.pointerId,x:event.clientX,y:event.clientY,offset:event.clientX-r.left,largura:r.width,movendo:false}
-        el.setPointerCapture(event.pointerId)
+        if(el.tagName!=='TEXTAREA')el.setPointerCapture(event.pointerId)
       },
       onPointerMove(event){
         const d=inicioArraste.current
         if(!d||d.pointer!==event.pointerId||d.el!==event.currentTarget)return
         const dx=event.clientX-d.x
         if(!d.movendo&&Math.abs(dx)<6)return
+        if(!d.movendo && d.el.tagName==='TEXTAREA'){
+          if(Math.abs(event.clientY-d.y)>Math.abs(dx))return
+          d.el.setPointerCapture(event.pointerId)
+          window.getSelection()?.removeAllRanges()
+        }
+        if(event.cancelable)event.preventDefault()
         d.movendo=true;d.el.classList.add('ct-arrastando')
         const escala=Number(getComputedStyle(d.el).zoom)||1
         d.el.style.translate=`${dx/escala}px 0`
@@ -202,7 +256,34 @@ function App() {
     return (valor || '').split('\n').length * Math.max(Number(f.fontSize) || 16, ...(f.tamanhos || [])) * 1.5
   }))
   const escalaVisual = Math.min(1, 108 / Math.max(alturaTextoVisual, ...medidasVisuais.map(m => m.h), 1), 240 / Math.max(1, ...medidasVisuais.map(m => m.w)))
-  const temComposicaoVisual = !!preview || Object.keys(textosLivres).length > 0
+  const temComposicaoVisual = true
+  const valorPeca = id => id==='texto'?texto:id==='adicional'?textoAdicional:textosLivres[id]||''
+  const pecasVisiveis = ordem.filter(id=>imagens.some(i=>i.id===id)||valorPeca(id).length>0)
+  const ativo = imagemSelecionada || blocoAtivo
+  function moverPeca(delta) {
+    const i=pecasVisiveis.indexOf(ativo), alvo=pecasVisiveis[i+delta]
+    if(i<0||!alvo)return
+    setOrdem(o=>{const a=[...o],x=a.indexOf(ativo),y=a.indexOf(alvo);[a[x],a[y]]=[a[y],a[x]];return a})
+  }
+  function duplicarPeca(){
+    if(!pecasVisiveis.includes(ativo))return
+    const img=imagens.find(i=>i.id===ativo)
+    const id=(img?'imagem-':'livre-')+crypto.randomUUID()
+    if(img){setExtras(a=>[...a,{...img,id}]);setImagemSelecionada(id)}
+    else {setTextosLivres(a=>({...a,[id]:valorPeca(ativo)}));setBlocoAtivo(id);setImagemSelecionada(false)}
+    setFormatacao(a=>({...a,[id]:{...a[ativo]}}))
+    setOrdem(a=>{const b=[...a];b.splice(b.indexOf(ativo)+1,0,id);return b})
+  }
+  function novoCampo(){
+    if(!pecasVisiveis.length && !textoLivre(blocoAtivo)){
+      flushSync(()=>{setCampoInicial(true);setBlocoAtivo('texto');setImagemSelecionada(false)});document.getElementById('conteudo')?.focus()
+    }else inserirTextoAntes(null)
+  }
+  function ajustarEspaco(delta){
+    if(!ativo)return
+    setFormatacao(f=>({...f,[ativo]:{...f[ativo],ctEspaco:Math.max(0,(f[ativo]?.ctEspaco||0)+delta)}}))
+  }
+  const espacoPeca=id=>({marginLeft:formatacao[id]?.ctEspaco||0})
   const selecionada = imagens.find(i=>i.id===imagemSelecionada)
   useEffect(() => { setImagemSelecionada(false) }, [preview])
 
@@ -237,13 +318,27 @@ function App() {
       removerSelecao()
     }
     function fora(e) {
-      if (!e.target?.closest?.('[data-peca^="imagem"], .ct-remover, .text-tools-row')) setImagemSelecionada(false)
+      if (!e.target?.closest?.('[data-peca], .ct-remover, .text-tools-row, .ct-nav-pecas, .edit-actions')) setImagemSelecionada(false)
     }
     document.addEventListener('keydown',tecla)
     document.addEventListener('pointerdown',fora)
     return () => { document.removeEventListener('keydown',tecla); document.removeEventListener('pointerdown',fora) }
   }, [imagemSelecionada,preview,enviando,texto,textoAdicional,blocoAtivo,extras,textosLivres])
   const [edicaoTexto, setEdicaoTexto] = useState(null)
+  const [zoomTexto,setZoomTexto]=useState(100)
+  const [historicoTexto,setHistoricoTexto]=useState({past:[],future:[]})
+  function mudarTextoNormal(valor){
+    if(valor===edicaoTexto.valor)return
+    setHistoricoTexto(h=>({past:[...h.past,edicaoTexto.valor],future:[]}))
+    setEdicaoTexto(e=>({...e,valor}))
+  }
+  function historicoNormal(refazer){
+    const h=historicoTexto, origem=refazer?h.future:h.past
+    if(!origem.length)return
+    const valor=origem.at(-1)
+    setHistoricoTexto(refazer?{past:[...h.past,edicaoTexto.valor],future:h.future.slice(0,-1)}:{past:h.past.slice(0,-1),future:[...h.future,edicaoTexto.valor]})
+    setEdicaoTexto(e=>({...e,valor}))
+  }
   const selecaoEdicao = useRef({a:0,b:0})
   function partesTexto(valor, estilo = {}) {
     const tamanhos = estilo.tamanhos || []
@@ -273,21 +368,23 @@ function App() {
     })
   }
 
-  function abrirEdicaoTexto(bloco) {
-    selecaoEdicao.current = {a:0,b:0}
+  function abrirEdicaoTexto(bloco, variavel = false) {
+    setZoomTexto(100);setHistoricoTexto({past:[],future:[]})
+    selecaoEdicao.current = {a:valorPeca(bloco).length,b:valorPeca(bloco).length}
     const estilo = formatacao[bloco] || {}
-    setEdicaoTexto({ bloco, valor: textoLivre(bloco) ? textosLivres[bloco] || '' : bloco === 'adicional' ? textoAdicional : texto,
+    setEdicaoTexto({ bloco, variavel, valor: textoLivre(bloco) ? textosLivres[bloco] || '' : bloco === 'adicional' ? textoAdicional : texto,
       estilo: { fontFamily: 'Arial', fontSize: 16, ...estilo } })
   }
   function alterarEstiloTexto(chave, valor) {
     setEdicaoTexto(edicao => ({ ...edicao, estilo: { ...edicao.estilo, [chave]: valor } }))
   }
   function aplicarEdicaoTexto() {
-    const { bloco, valor, estilo } = edicaoTexto
+    const { bloco, valor, estilo, variavel } = edicaoTexto
+    setModo(variavel ? 'variable' : 'text')
     if (textoLivre(bloco)) setTextosLivres(t=>({...t,[bloco]:valor}))
     else if (bloco === 'adicional') setTextoAdicional(valor)
     else setTexto(valor)
-    setFormatacao(atual => ({ ...atual, [bloco]: estilo }))
+    setFormatacao(atual => {const novo={...atual}; if(estilo.ctEspaco)novo[bloco]={ctEspaco:estilo.ctEspaco};else delete novo[bloco];return novo})
     setBlocoAtivo(bloco)
     setEdicaoTexto(null)
   }
@@ -317,7 +414,7 @@ function App() {
     const nome = nomeTrabalho.trim()
     if (!nome) throw new Error('Digite o nome do trabalho.')
     if (modo === 'image' && !imagemBase64 && !texto.trim()) throw new Error('Selecione uma imagem primeiro.')
-    if (!imagemBase64 && !texto.trim()) throw new Error('Digite o conteúdo do trabalho.')
+    if (!imagemBase64 && !texto.trim() && !Object.values(textosLivres).some(v=>v.trim())) throw new Error('Digite o conteúdo do trabalho.')
     return nome
   }
 
@@ -476,6 +573,7 @@ function App() {
 
   const [udiId, setUdiId] = useState('')
   const editorBotaoRef = useRef(null)
+  const textoBotaoRef = useRef(null)
   const dialogoRef = useRef(null)
 
   useEffect(() => {
@@ -601,8 +699,51 @@ function App() {
 
   const conectandoCT120 = useRef(false)
 
-  async function conectarCT120() {
-    if (conectandoCT120.current || enviando) return
+  const [dispositivosCT, setDispositivosCT] = useState([])
+  const [selecionadoCT, setSelecionadoCT] = useState('')
+  const [buscandoCT, setBuscandoCT] = useState(false)
+  const buscaCTRef = useRef(false)
+  async function procurarCT120() {
+    if (buscaCTRef.current || conectandoCT120.current || enviando || writeRef.current || releOcupado) return []
+    buscaCTRef.current = true; setBuscandoCT(true); setDispositivosCT([]); setSelecionadoCT('')
+    const lista = new Map()
+    try {
+      await BleClient.initialize()
+      // No navegador, usar o seletor Web Bluetooth quando a busca contínua não existe.
+      if (!window.Capacitor?.isNativePlatform?.() && typeof navigator.bluetooth?.requestLEScan !== 'function') {
+        const d = await BleClient.requestDevice({services:[SERVICE_UUID]})
+        if (d?.deviceId && (d.name || '').toUpperCase() !== RELE_NAME) {
+          lista.set(d.deviceId, {...d, name:d.name || 'CT120'})
+          setDispositivosCT([...lista.values()]); setSelecionadoCT(d.deviceId)
+          setRetorno('Dispositivo selecionado. Clique em Conectar.')
+        }
+        return [...lista.values()]
+      }
+      await BleClient.requestLEScan({services:[SERVICE_UUID],allowDuplicates:false}, r => {
+        const d=r.device; const name=d?.name || r.localName || 'CT120'
+        if (!d?.deviceId || name.toUpperCase()===RELE_NAME) return
+        lista.set(d.deviceId,{...d,name}); setDispositivosCT([...lista.values()])
+      })
+      await sleep(6000)
+      setRetorno(lista.size ? 'Selecione um dispositivo para conectar.' : 'Nenhum CT120 encontrado.')
+    } catch(e) {setRetorno('ERRO BLUETOOTH: '+(e.message||e))}
+    finally {try {await BleClient.stopLEScan()} catch {} buscaCTRef.current=false;setBuscandoCT(false)}
+    return [...lista.values()]
+  }
+  async function conectarQrCT120() {
+    if (buscaCTRef.current || conectandoCT120.current || enviando || writeRef.current) return
+    try {
+      const r=await CapacitorBarcodeScanner.scanBarcode({hint:CapacitorBarcodeScannerTypeHint.ALL,scanInstructions:'Leia o QR Code de identificação do CT120'})
+      const chave=String(r?.ScanResult||'').trim(); if(!chave)return
+      const lista=await procurarCT120()
+      const norm=v=>String(v||'').trim().toUpperCase()
+      const matches=lista.filter(d=>norm(d.deviceId)===norm(chave)||norm(d.name)===norm(chave))
+      if(matches.length!==1){setRetorno('QR Code não corresponde a um dispositivo encontrado. Selecione manualmente.');return}
+      setSelecionadoCT(matches[0].deviceId);await conectarCT120(matches[0])
+    } catch(e){setRetorno('ERRO QR: '+(e.message||e))}
+  }
+  async function conectarCT120(escolhido) {
+    if (conectandoCT120.current || enviando || buscaCTRef.current || writeRef.current || releOcupado) return
     conectandoCT120.current = true
     try {
       setStatus('Inicializando Bluetooth...')
@@ -610,7 +751,7 @@ function App() {
 
       setStatus('Procurando CT120...')
 
-      const device = await BleClient.requestDevice({
+      const device = escolhido?.deviceId ? escolhido : await BleClient.requestDevice({
         services: [SERVICE_UUID]
       })
 
@@ -871,14 +1012,14 @@ function App() {
       }
     }
     const gap = 4
-    const w = blocos.reduce((n,b)=>n+b.w,0) + gap * (blocos.length-1)
+    const w = blocos.reduce((n,b,i)=>n+b.w+(formatacao[pecas[i].id]?.ctEspaco||0),0) + gap * (blocos.length-1)
     const h = Math.max(...blocos.map(b=>b.h))
     if (w > 1000 || h > 480) throw new Error(`Composição ${w} × ${h} px excede o limite de teste 1000 × 480. Reduza os objetos.`)
     const c = document.createElement('canvas'); c.width=w; c.height=h
     const ctx=c.getContext('2d'); ctx.fillStyle='white'; ctx.fillRect(0,0,w,h)
     ctx.imageSmoothingEnabled=false
     let x=0
-    for(const b of blocos){ctx.drawImage(b.canvas,x,Math.floor((h-b.h)/2));x+=b.w+gap}
+    for(const [i,b] of blocos.entries()){x+=formatacao[pecas[i].id]?.ctEspaco||0;ctx.drawImage(b.canvas,x,Math.floor((h-b.h)/2));x+=b.w+gap}
     return arrayBufferToBase64(encodeIndustrialBmp(c))
   }
 
@@ -900,7 +1041,7 @@ function App() {
       }).filter(p=>p.imagem || p.valor?.trim())
       if (!pecas.length) throw new Error('Digite ou insira o conteúdo do trabalho.')
       const temVariavel = pecas.some(p=>p.valor?.includes('${')) || (modo==='variable' && pecas.some(p=>p.valor))
-      const composicao = pecas.length > 1 || pecas.some(p=>!p.imagem && p.id!=='texto') || pecas.some(p=>!p.imagem && Object.keys(formatacao[p.id] || {}).length)
+      const composicao = pecas.length > 1 || pecas.some(p=>!p.imagem && p.id!=='texto') || pecas.some(p=>formatacao[p.id]?.ctEspaco || (!p.imagem && Object.keys(formatacao[p.id] || {}).length))
       if (composicao && temVariavel) throw new Error('Composição com variáveis dinâmicas ainda não validada no CT120.')
       let tipoEnvio, data, nome = ''
       if (composicao) {
@@ -932,92 +1073,36 @@ function App() {
   }
 
   function adicionarToken(token) {
-    setTexto(prev => prev + token)
+    if(edicaoTexto?.variavel){
+      const {a,b}=selecaoEdicao.current
+      const v=edicaoTexto.valor
+      mudarTextoNormal(v.slice(0,a)+token+v.slice(b))
+      selecaoEdicao.current={a:a+token.length,b:a+token.length}
+    }else setTexto(prev => prev + token)
     fecharEditor()
   }
 
-  function listaVariaveis() {
-    const etapa = etapaVariavel
-    const numeros = Array.from({ length: 20 }, (_, i) => i + 1)
-    const ir = tipo => setEtapaVariavel({ tipo })
-    const escolherFormato = formatos => formatos.map(formato => ({
-      rotulo: formato,
-      escolher: () => setEtapaVariavel({ tipo: 'bloco', formato }),
-    }))
-
-    switch (etapa.tipo) {
-      case 'menu':
-        return { titulo: 'Editor de Variáveis', itens: [
-          { rotulo: 'Data e Hora', escolher: () => ir('dataHora') },
-          { rotulo: 'Contador', escolher: () => ir('contador') },
-          { rotulo: 'Turno', escolher: () => ir('turno') },
-          { rotulo: 'Dados', escolher: () => ir('dados') },
-          { rotulo: 'UDI', escolher: () => { setUdiId(''); ir('udi') } },
-        ] }
-      case 'dataHora':
-        return { titulo: 'Data e Hora', itens: [
-          { rotulo: 'Data e Hora', escolher: () => ir('formatoDataHora') },
-          { rotulo: 'Data', escolher: () => ir('formatoData') },
-          { rotulo: 'Hora', escolher: () => ir('formatoHora') },
-        ] }
-      case 'formatoDataHora':
-        return { titulo: 'Data e Hora', itens: escolherFormato([
-          'dd/MM/yyyy  hh:mm  AP', 'dd/MM/yyyy  hh:mm  ap',
-          'dd/MM/yyyy  hh:mm:ss', 'dd/MM/yyyy  HH:mm:ss', 'dd/MM/yyyy  HH:mm',
-          'dd-MM-yyyy  hh:mm  AP', 'dd-MM-yyyy  hh:mm  ap',
-          'dd-MM-yyyy  hh:mm:ss', 'dd-MM-yyyy  HH:mm:ss', 'dd-MM-yyyy  HH:mm',
-        ]) }
-      case 'formatoData':
-        return { titulo: 'Data', itens: escolherFormato([
-          'dd/MM/yyyy', 'dd/MM/yy', 'dd-MM-yyyy', 'dd-MM-yy',
-          'dd.MM.yyyy', 'dd.MM.yy', 'MM/yyyy', 'MM/yy', 'yyyy', 'yy', 'MM', 'dd',
-        ]) }
-      case 'formatoHora':
-        return { titulo: 'Hora', itens: escolherFormato([
-          'hh:mm:ss', 'HH:mm', 'hh:mm', 'HH:mm:ss', 'HH', 'mm', 'ss',
-        ]) }
-      case 'bloco':
-        return { titulo: 'Bloco de data/hora', itens: Array.from({ length: 8 }, (_, n) => ({
-          rotulo: n === 0 ? 'Hora atual' : 'Bloco ' + n,
-          escolher: () => adicionarToken('${#31#%' + etapa.formato + '%' + (n === 0 ? 'date' : 'date' + n) + '}'),
-        })) }
-      case 'contador':
-        return { titulo: 'Contador', itens: ['counter', ...numeros].map(n => ({
-          rotulo: String(n),
-          escolher: () => setEtapaVariavel({ tipo: 'digitos', contador: n === 'counter' ? n : 'counter' + n }),
-        })) }
-      case 'digitos':
-        return { titulo: 'Dígitos', itens: Array.from({ length: 7 }, (_, n) => ({
-          rotulo: n === 0 ? 'Sem formato' : n + (n === 1 ? ' dígito' : ' dígitos'),
-          escolher: () => adicionarToken(n === 0
-            ? '${%d%' + etapa.contador + '}'
-            : '${#0#%0' + n + 'd%' + etapa.contador + '}'),
-        })) }
-      case 'turno':
-        return { titulo: 'Bloco de turno', itens: numeros.map(n => ({
-          rotulo: 'Turno ' + n,
-          escolher: () => adicionarToken('${schedule' + n + '}'),
-        })) }
-      case 'dados':
-        return { titulo: 'Dados', itens: [
-          { rotulo: 'Dados XLSX', escolher: () => ir('contadorXlsx') },
-          { rotulo: 'Dados TXT', escolher: () => adicionarToken('${%txt}') },
-        ] }
-      case 'contadorXlsx':
-        return { titulo: 'Contador XLSX', itens: numeros.map(n => ({
-          rotulo: 'Contador ' + n,
-          escolher: () => setEtapaVariavel({ tipo: 'coluna', contador: n }),
-        })) }
-      case 'coluna':
-        return { titulo: 'Coluna', itens: numeros.map(n => ({
-          rotulo: 'Coluna ' + n,
-          escolher: () => adicionarToken('${%c' + etapa.contador + '%xlsx' + n + '}'),
-        })) }
-      case 'udi':
-        return { titulo: 'UDI', itens: [] }
-      default:
-        return { titulo: 'Editor de Variáveis', itens: [] }
-    }
+  function DadosVariaveisPRO() {
+    const [aba,A]=useState('Data e Hora'),[bloco,B]=useState(1),[contador,C]=useState('counter'),[digitos,D]=useState(0),[turno,T]=useState(1),[cx,X]=useState(1),[col,Y]=useState(1),[udi,U]=useState('');
+    const formatos=[['Data e Hora',['dd/MM/yyyy  hh:mm  AP','dd/MM/yyyy  hh:mm  ap','dd/MM/yyyy  hh:mm:ss','dd/MM/yyyy  HH:mm:ss','dd/MM/yyyy  HH:mm','dd-MM-yyyy  hh:mm  AP','dd-MM-yyyy  hh:mm  ap','dd-MM-yyyy  hh:mm:ss','dd-MM-yyyy  HH:mm:ss','dd-MM-yyyy  HH:mm']],['Data',['dd/MM/yyyy','dd/MM/yy','dd-MM-yyyy','dd-MM-yy','dd.MM.yyyy','dd.MM.yy','MM/yyyy','MM/yy','yyyy','yy','MM','dd']],['Hora',['hh:mm:ss','HH:mm','hh:mm','HH:mm:ss','HH','mm','ss']]];
+    const [f,F]=useState(formatos.map(x=>x[1][0]));
+    const nums=Array.from({length:20},(_,i)=>i+1);
+    const btn={background:'linear-gradient(#2547ef,#1035cf)',color:'white',border:0,borderRadius:6,padding:'12px 8px',fontWeight:700,fontSize:12,width:'100%',minWidth:0};
+    const field={width:'100%',minWidth:0,boxSizing:'border-box',padding:10,border:'1px solid #b8c8da',borderRadius:5,background:'white',color:'#172033',fontSize:14};
+    const select=(label,value,change,options)=><label style={{display:'grid',gap:5,fontSize:13,color:'#172033'}}>{label}<select style={field} value={value} onChange={e=>change(e.target.value)}>{options.map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label>;
+    const insert=(token,label='INSERIR VARIÁVEL')=><button type="button" style={btn} onClick={()=>adicionarToken(token)}>{label}</button>;
+    const numbered=nums.map(n=>[n,n]);
+    return <div className="modal-overlay"><div role="dialog" aria-modal="true" aria-label="Dados variáveis PRO" style={{background:'#fff',color:'#172033',width:'min(94vw,600px)',maxHeight:'90dvh',overflowY:'auto',boxSizing:'border-box',padding:14,borderRadius:10,display:'flex',flexDirection:'column',gap:12}} onKeyDown={e=>{if(e.key==='Escape')fecharEditor()}}>
+      <h2 style={{margin:0,textAlign:'center',color:'#1035cf',fontSize:19}}>DADOS VARIÁVEIS PRO</h2>
+      <div role="tablist" style={{display:'grid',gridTemplateColumns:'repeat(5,minmax(0,1fr))',gap:4}}>{['Data e Hora','Contador','Turno','Dados','UDI'].map(t=><button type="button" role="tab" aria-selected={aba===t} key={t} style={{...btn,padding:'10px 2px',fontSize:11,background:aba===t?'#1035cf':'#e9eef9',color:aba===t?'white':'#1035cf'}} onClick={()=>A(t)}>{t}</button>)}</div>
+      <div style={{display:'grid',gap:12,padding:10,border:'1px solid #d6dfe8',borderRadius:7,background:'#f6f8fa'}}>
+      {aba==='Data e Hora'&&<>{select('Bloco de data/hora',bloco,B,[[0,'Hora atual'],...Array.from({length:7},(_,i)=>[i+1,'Bloco '+(i+1)])])}{formatos.map(([label,opts],i)=><div key={label} style={{display:'grid',gap:6}}>{select(label,f[i],v=>F(old=>old.map((x,j)=>j===i?v:x)),opts.map(v=>[v,v]))}{insert('${#31#%'+f[i]+'%'+(Number(bloco)===0?'date':'date'+bloco)+'}')}</div>)}<div style={{fontSize:11,lineHeight:1.6,color:'#526174'}}>HH = 24 horas; hh = 12 horas; mm = minutos; ss = segundos.<br/>AP = AM/PM; ap = am/pm.<br/>yyyy = ano; MM = mês; dd = dia.</div></>}
+      {aba==='Contador'&&<>{select('Contador',contador,C,[['counter','counter'],...nums.map(n=>['counter'+n,'Contador '+n])])}{select('Dígitos',digitos,D,Array.from({length:7},(_,n)=>[n,n===0?'Sem formato':n+' dígito(s)']))}{insert(Number(digitos)===0?'${%d%'+contador+'}':'${#0#%0'+digitos+'d%'+contador+'}')}</>}
+      {aba==='Turno'&&<>{select('Bloco de turno',turno,T,nums.map(n=>[n,'Turno '+n]))}{insert('${schedule'+turno+'}')}</>}
+      {aba==='Dados'&&<><strong>Dados XLSX</strong>{select('Contador XLSX',cx,X,numbered)}{select('Coluna',col,Y,numbered)}{insert('${%c'+cx+'%xlsx'+col+'}','INSERIR XLSX')}<strong>Dados TXT</strong>{insert('${%txt}','INSERIR TXT')}</>}
+      {aba==='UDI'&&<><label style={{display:'grid',gap:5}}>ID UDI (0 a 9999)<input style={field} type="number" min="0" max="9999" inputMode="numeric" value={udi} onChange={e=>U(e.target.value)}/></label>{insert('${udia'+Math.max(0,Math.min(9999,parseInt(udi,10)||0))+'}','GS1')}{insert('${udi'+Math.max(0,Math.min(9999,parseInt(udi,10)||0))+'}','ADICIONAR UDI')}</>}
+      </div><button type="button" style={btn} onClick={fecharEditor}>VOLTAR</button><footer className="ct-credit">Desenvolvido por Cássio Lucena • CEO Lucenaart</footer>
+    </div></div>
   }
 
   function clampUdi() {
@@ -1166,7 +1251,7 @@ function App() {
     }
   }
 
-  const [abaCodigo,setAbaCodigo] = useState('vincular')
+  const [abaCodigo,setAbaCodigo] = useState('gerar')
   const [codigoCopiado,setCodigoCopiado] = useState(null)
   const imagemDaArea = useRef(null)
 
@@ -1273,11 +1358,11 @@ function App() {
     reader.readAsDataURL(file)
   }
 
-  const dialogoVariavel = listaVariaveis()
 
   const conectado = status.startsWith('CT120 CONECTADO')
 
   function limparConteudo() {
+    setCampoInicial(false)
     cursorIcone.current=null
     setTextosLivres({})
     setExtras([]); editarId.current=null; setImagemSelecionada(false)
@@ -1386,7 +1471,7 @@ function App() {
     bitmapIndustrial(effectCanvas.current, 'texto-efeito.bmp')
     setOrigemEfeito({ texto, efeito, fonteEfeito, boldE, italicE, sizeE, strokeE, marginE })
     setTexto('')
-    setEfeito('')
+    setEfeito('');setUniversalTab(null)
   }
 
   return (
@@ -1411,11 +1496,11 @@ function App() {
         <section className="work-area">
           <h2>ÁREA DE TRABALHO</h2>
           <div className="work-preview ct-composicao ct-area-fixa" style={{'--ct-escala': escalaVisual}}>
-            {texto && <span {...arrasteDaPeca('texto')} style={{ ...formatacao.texto, touchAction: preview ? 'pan-y' : undefined, order: ordem.indexOf('texto'), flex: '0 0 auto', whiteSpace: 'pre' }}>{previaTexto(texto,formatacao.texto)}</span>}
-            {imagens.map(i=><img key={i.id} {...arrasteDaPeca(i.id)} tabIndex={0} className={imagemSelecionada===i.id?'ct-imagem-selecionada':'ct-imagem-selecionavel'} onFocus={()=>setImagemSelecionada(i.id)} src={i.preview} alt={i.nome} style={{order:ordem.indexOf(i.id),touchAction:'pan-y',flexShrink:0,objectFit:'contain'}}/>)}
+            {texto && <span {...arrasteDaPeca('texto')} className={ativo==='texto'?'ct-peca-ativa':''} style={{ ...formatacao.texto,...espacoPeca('texto'), touchAction: preview ? 'pan-y' : undefined, order: ordem.indexOf('texto'), flex: '0 0 auto', whiteSpace: 'pre' }}>{previaTexto(texto,formatacao.texto)}</span>}
+            {imagens.map(i=><img key={i.id} {...arrasteDaPeca(i.id)} tabIndex={0} className={imagemSelecionada===i.id?'ct-imagem-selecionada':'ct-imagem-selecionavel'} onFocus={()=>setImagemSelecionada(i.id)} src={i.preview} alt={i.nome} style={{...espacoPeca(i.id),order:ordem.indexOf(i.id),touchAction:'pan-y',flexShrink:0,objectFit:'contain'}}/>)}
             {preview && textoAdicional && <span {...arrasteDaPeca('adicional')} style={{ ...formatacao.adicional,touchAction:'pan-y',order: ordem.indexOf('adicional'), flexShrink: 0, whiteSpace: 'pre'}}>{previaTexto(textoAdicional,formatacao.adicional)}</span>}
-            {ordem.filter(textoLivre).map(id=>textosLivres[id] && <span key={id} {...arrasteDaPeca(id)} style={{...formatacao[id],order:ordem.indexOf(id),whiteSpace:'pre',flexShrink:0}}>{previaTexto(textosLivres[id],formatacao[id])}</span>)}
-            {!texto && !preview && !Object.values(textosLivres).some(Boolean) && 'Novo trabalho • Digite um texto ou gere um código'}
+            {ordem.filter(textoLivre).map(id=>textosLivres[id] && <span key={id} {...arrasteDaPeca(id)} className={ativo===id?'ct-peca-ativa':''} style={{...formatacao[id],...espacoPeca(id),order:ordem.indexOf(id),whiteSpace:'pre',flexShrink:0}}>{previaTexto(textosLivres[id],formatacao[id])}</span>)}
+            {!pecasVisiveis.length && <button className="ct-plus-vazio" onClick={()=>{setPainel('area');novoCampo()}} disabled={enviando}>+</button>}
           </div>
 
         </section>
@@ -1426,52 +1511,32 @@ function App() {
               <label htmlFor="conteudo">Conteúdo</label>
               <div className={"ct-conteudo-fixo" + (temComposicaoVisual ? " ct-conteudo-composto" : "")} style={temComposicaoVisual ? {'--ct-escala': escalaVisual, display:'flex', alignItems:'center', gap:4, overflowX:'auto',
                 background:'white', border:'1px solid #1039d8', borderRadius:6, padding:6, maxWidth:'100%'} : undefined}>
-                <textarea {...arrasteDaPeca('texto')} id="conteudo" onSelect={e=>guardarCursor('texto',e)} onClick={e=>guardarCursor('texto',e)} onFocus={()=>{setBlocoAtivo('texto');setImagemSelecionada(false)}} value={texto} onChange={e => setTexto(e.target.value)}
-                  disabled={enviando} rows={temComposicaoVisual ? Math.max(1,texto.split('\n').length) : 5} wrap="off" placeholder={temComposicaoVisual ? '' : "Digite o conteúdo para o CT120"}
-                  style={preview || Object.keys(textosLivres).length ? {...formatacao.texto, order:ordem.indexOf('texto')*2, flex:'0 0 auto', width:texto ? larguraCampo(texto, 1) : '18px',
-                    border:0, resize:'none', whiteSpace:'pre'} : {...formatacao.texto, whiteSpace:'pre', overflowX:'auto'}} />
-                {ordem.filter(textoLivre).map(id=><textarea key={id} id={id} data-peca={id} aria-label="Texto livre" onSelect={e=>guardarCursor(id,e)} onClick={e=>guardarCursor(id,e)} value={textosLivres[id]||''} onFocus={()=>{setBlocoAtivo(id);setImagemSelecionada(false)}} onChange={e=>setTextosLivres(t=>({...t,[id]:e.target.value}))} disabled={enviando} rows={Math.max(1,(textosLivres[id]||'').split('\n').length)} wrap="off" style={{...formatacao[id],order:ordem.indexOf(id)*2,flex:'0 0 auto',width:larguraCampo(textosLivres[id]||'',4),border:0,resize:'none',whiteSpace:'pre'}}/>)}
-                {preview && <>
-                  {ordem.filter(id=>imagens.some(i=>i.id===id)).map(id=>{
-                    const pos=ordem.indexOf(id)
-                    const proximo=ordem.slice(pos+1).find(k=>k==='texto'||(k==='adicional'&&textoAdicional!=='')||textoLivre(k)||imagens.some(i=>i.id===k))
-                    return <Fragment key={id+'-espacos'}>
-                      <button type="button" className="ct-inserir-texto" style={{order:pos*2-1}} disabled={enviando} onClick={()=>inserirTextoAntes(id)} aria-label="Digitar antes da imagem" />
-                      {(!proximo||!imagens.some(i=>i.id===proximo))&&<button type="button" className="ct-inserir-texto" style={{order:pos*2+1}} disabled={enviando} onClick={()=>inserirTextoAntes(proximo||null)} aria-label="Digitar depois da imagem" />}
-                    </Fragment>
-                  })}
-                  {imagens.map(i=><img key={i.id} {...arrasteDaPeca(i.id)} tabIndex={0} className={imagemSelecionada===i.id?'ct-imagem-selecionada':'ct-imagem-selecionavel'} onFocus={()=>setImagemSelecionada(i.id)} src={i.preview} alt={i.nome} style={{order:ordem.indexOf(i.id)*2,flex:'0 0 auto',width:'auto',height:'auto',objectFit:'contain',touchAction:'pan-y'}}/>)}
-                  {textoAdicional !== '' && <textarea {...arrasteDaPeca('adicional')} aria-label="Texto adicional" onSelect={e=>guardarCursor('adicional',e)} onClick={e=>guardarCursor('adicional',e)} onFocus={()=>{setBlocoAtivo('adicional');setImagemSelecionada(false)}} value={textoAdicional}
-                    onChange={e => setTextoAdicional(e.target.value)} disabled={enviando} rows={Math.max(1,textoAdicional.split('\n').length)} wrap="off"
-                    style={{...formatacao.adicional, order:ordem.indexOf('adicional')*2, flex:'0 0 auto', width:larguraCampo(textoAdicional, 1), border:0, resize:'none', whiteSpace:'pre'}} />}
-                </>}
+                {ordem.filter(id=>pecasVisiveis.includes(id)||id===blocoAtivo&&(textoLivre(id)||id==='texto'&&campoInicial)).map(id=>{
+                  const img=imagens.find(i=>i.id===id)
+                  if(img)return <img key={id} {...arrasteDaPeca(id)} tabIndex={0} className={ativo===id?'ct-imagem-selecionada':'ct-imagem-selecionavel'} src={img.preview} alt={img.nome} style={{...espacoPeca(id),order:ordem.indexOf(id),touchAction:'pan-y'}}/>
+                  const v=valorPeca(id)
+                  return <textarea key={id} id={id==='texto'?'conteudo':id} {...arrasteDaPeca(id)} aria-label={id==='adicional'?'Texto adicional':'Texto'} className={ativo===id?'ct-peca-ativa':''} value={v} onFocus={()=>{setBlocoAtivo(id);setImagemSelecionada(false)}} onBlur={()=>{if(id==='texto'&&!v)setCampoInicial(false)}} onSelect={e=>guardarCursor(id,e)} onClick={e=>guardarCursor(id,e)} onChange={e=>{const v=e.target.value;if(id==='texto')setTexto(v);else if(id==='adicional')setTextoAdicional(v);else setTextosLivres(t=>({...t,[id]:v}))}} disabled={enviando} rows={Math.max(1,v.split('\n').length)} wrap="off" style={{...formatacao[id],...espacoPeca(id),order:ordem.indexOf(id),width:larguraCampo(v,4),flex:'0 0 auto',whiteSpace:'pre',touchAction:'pan-y'}}/>
+                })}
+                {!pecasVisiveis.length && !campoInicial && !textoLivre(blocoAtivo) && <button className="ct-plus-vazio" onClick={novoCampo} disabled={enviando}>+</button>}
+
               </div>
-              {(painel==='texto' || painel==='area') && <div className="text-tools-row">
-                <button className="btn btn-full" disabled={enviando} onClick={()=>abrirEdicaoTexto(preview ? blocoAtivo : 'texto')}>EDITAR TEXTO</button>
-                <button className="btn btn-full" disabled={enviando} onClick={()=>setEfeito('normal')}>EFEITOS DE TEXTO</button>
-                <button className="btn btn-full" disabled={enviando || !preview} onClick={() => {
-            if (origemEfeito && (!selecionada || selecionada.id==='imagem')) {
-              setTexto(origemEfeito.texto)
-              setFonteEfeito(origemEfeito.fonteEfeito)
-              setBoldE(origemEfeito.boldE)
-              setItalicE(origemEfeito.italicE)
-              setSizeE(origemEfeito.sizeE)
-              setStrokeE(origemEfeito.strokeE)
-              setMarginE(origemEfeito.marginE)
-              setEfeito(origemEfeito.efeito)
-            } else {
-              const alvo=selecionada || imagens[0]; editarId.current=alvo.id; setImagemParaEditar({preview:alvo.preview,nome:alvo.nome})
-              setPainel('imagens')
-            }
-          }}>EDITAR IMAGEM</button>
+              <style>{`.input-panel .ct-grid-quatro,.input-panel .ct-grid-tres{display:grid!important;gap:4px!important;width:100%;grid-template-columns:repeat(4,minmax(0,1fr))!important}.input-panel .ct-grid-tres{grid-template-columns:repeat(3,minmax(0,1fr))!important}.input-panel .ct-grid-quatro>.btn,.input-panel .ct-grid-tres>.btn{width:100%!important;min-width:0!important;margin:0!important;min-height:40px;height:auto;padding:6px 3px!important;font-size:11px!important;white-space:normal!important;line-height:1.15;border-radius:7px!important}`}</style>
+              <div className="ct-nav-pecas ct-grid-quatro"><button className="btn" onClick={()=>moverPeca(-1)} disabled={enviando}>← Anterior</button><button className="btn" onClick={()=>moverPeca(1)} disabled={enviando}>Próximo →</button><button className="btn" onClick={duplicarPeca} disabled={enviando||!pecasVisiveis.includes(ativo)}>Duplicar</button><button className="btn" onClick={novoCampo} disabled={enviando}>Inserir no final</button></div>
+              {<div className="text-tools-row ct-grid-tres">
+                <button className="btn btn-full" ref={textoBotaoRef} disabled={enviando} onClick={()=>{setModo('text');abrirEdicaoTexto(blocoAtivo)}}>EDITOR DE TEXTO</button>
+                <button className="btn btn-full" disabled={enviando} ref={editorBotaoRef} onClick={()=>{abrirEdicaoTexto(blocoAtivo,true)}}>EDITOR DE VARIÁVEIS</button>
+                <button className="btn btn-full" disabled={enviando} onClick={() => {
+                  if(origemEfeito && (!selecionada || selecionada.id==='imagem')) {
+                    setTexto(origemEfeito.texto);setFonteEfeito(origemEfeito.fonteEfeito);setBoldE(origemEfeito.boldE);setItalicE(origemEfeito.italicE);setSizeE(origemEfeito.sizeE);setStrokeE(origemEfeito.strokeE);setMarginE(origemEfeito.marginE);
+                  }
+                  setUniversalTab('image');setUniversalTool('Tamanho da letra');setEfeito('');
+                }}>EDITOR UNIVERSAL</button>
               </div>}
-              <div className="edit-actions"><button className="btn" onClick={async()=>{try{await navigator.clipboard.writeText(texto)}catch{setRetorno('Não foi possível copiar.')}}}>Copiar</button><button className="btn" disabled={enviando} onClick={colarNaArea}>Colar</button><button className="btn ct-remover" disabled={enviando} onClick={removerSelecao}>Remover</button><button className="btn" onClick={()=>setPainel('area')}>Voltar</button></div>
+              <div className="edit-actions ct-grid-quatro"><button className="btn" onClick={async()=>{try{await navigator.clipboard.writeText(valorPeca(blocoAtivo))}catch{setRetorno('Não foi possível copiar.')}}}>Copiar</button><button className="btn" disabled={enviando} onClick={colarNaArea}>Colar</button><button className="btn" disabled={enviando} onClick={()=>ajustarEspaco(-4)}>− Espaço</button><button className="btn" disabled={enviando} onClick={()=>ajustarEspaco(4)}>+ Espaço</button><button className="btn ct-remover" disabled={enviando} style={{gridColumn:"span 2"}} onClick={removerSelecao}>Remover</button><button className="btn" style={{gridColumn:"span 2"}} onClick={()=>setPainel('area')}>Voltar</button></div>
             </div>
           )}
-          {painel === 'variaveis' && (
-            <button className="btn btn-full" disabled={enviando} ref={editorBotaoRef} onClick={() => { setEtapaVariavel({ tipo: 'menu' }); setEditorAberto(true) }}>EDITOR DE VARIÁVEIS</button>
-          )}
-          {painel==='icones' && <Icones onSymbol={inserirSimbolo} onBitmap={inserirBitmapIcone} disabled={enviando} onBack={()=>setPainel('area')}/>}
+
+          {painel==='icones' && <IconesPRO onSymbol={inserirSimbolo} onBitmap={inserirBitmapIcone} disabled={enviando} onBack={()=>setPainel('area')}/>}
         </section>)}
         <section className="work-controls">          <div className="work-actions">
            <button className="btn save" disabled={enviando} onClick={() => { if(nomeTrabalho.trim()) salvarTrabalho(); else setPainel('trabalhos') }}><Icon name="save"/>SALVAR</button>
@@ -1479,11 +1544,11 @@ function App() {
            <button className="btn" disabled={enviando || !conectado} onClick={enviar}><Icon name="send"/>ENVIAR</button>
            <button className="btn clear" disabled={enviando} onClick={limparConteudo}><Icon name="trash"/>LIMPAR</button>
           </div>
-          <button className="btn stop" disabled={!enviando} onClick={pararEnvio}>Parar envio</button>
+          {enviando && <button className="btn stop" onClick={pararEnvio}>Parar envio</button>}
           <div className="progress-label">{enviando ? "ENVIANDO" : "AGUARDANDO ENVIO"} • {progresso}%</div><progress max="100" value={progresso} />
         </section>
-        <nav className="nav-grid">{[['texto','texto','TEXTO'],['variaveis','variaveis','VARIÁVEIS'],['codigos','codigos','CÓDIGOS'],['imagens','imagens','IMAGENS'],['icones','grid','ÍCONES'],['area','grid','ÁREA'],['trabalhos','folder','TRABALHOS'],['novo','novo','NOVO'],['mais','grid','MAIS'],['bluetooth','printer','DATADOR']].map(([id,icone,nome]) => <button key={id} className={'btn '+(painel===id?'selected':'')} disabled={enviando} onClick={()=>{if(id==='novo'){novoTrabalho();setPainel('texto');return}editarId.current=null;setPainel(id);if(id==='texto')setModo('text');if(id==='variaveis')setModo('variable')}}><Icon name={icone}/>{nome}</button>)}</nav>
-        {painel==='codigos' && <section className="content-section">
+        <nav className="nav-grid">{[['texto','texto','TEXTO'],['variaveis','variaveis','VARIÁVEIS'],['codigos','codigos','CÓDIGOS'],['imagens','imagens','IMAGENS'],['icones','grid','ÍCONES'],['area','grid','ÁREA'],['trabalhos','folder','TRABALHOS'],['novo','novo','NOVO'],['mais','grid','MAIS'],['bluetooth','printer','DATADOR']].map(([id,icone,nome]) => <button key={id} className={'btn '+(painel===id?'selected':'')} disabled={enviando} onClick={()=>{if(id==='novo'){novoTrabalho();setPainel('texto');return}editarId.current=null;if(id==='texto'||id==='variaveis'){flushSync(()=>setPainel('area'));if(id==='texto')textoBotaoRef.current?.click();else editorBotaoRef.current?.click();return}setPainel(id)}}><Icon name={icone}/>{nome}</button>)}</nav>
+        {painel==='codigos' && <section className="content-section" style={{position:'fixed',inset:0,zIndex:9999,background:'white',overflowY:'auto',padding:'max(12px, env(safe-area-inset-top)) 12px max(12px, env(safe-area-inset-bottom))'}}><h2 style={{color:'#1035cf',margin:'0 0 10px'}}>EDITOR DE CÓDIGOS PRO</h2>
           <div className="edit-actions">
             <button className="btn" onClick={()=>setAbaCodigo('gerar')}>Gerar</button>
             <button className="btn" onClick={()=>setAbaCodigo('vincular')}>Vincular BMP</button>
@@ -1500,15 +1565,17 @@ function App() {
               } catch(error) {if(!/cancel/i.test(String(error.message||error)))setRetorno(String(error.message||error))}
               finally {setLendoCodigo(false)}
             }}>Leitor</button>
+            <button className="btn" onClick={()=>setAbaCodigo('salvos')}>Vínculos salvos</button>
           </div>
-          {abaCodigo==='gerar' ? <GeradorCodigos onUse={acrescentarBitmap} disabled={enviando} onBack={()=>setPainel('area')}
+          <button className="btn btn-full" disabled={enviando||lendoCodigo} onClick={()=>setAbaCodigo('lc2d')}>LEITOR LUCENA CODE — LC2D</button>
+          {abaCodigo==='lc2d' ? <LeitorLC2D onBack={()=>setAbaCodigo('vincular')}/> : abaCodigo==='gerar' ? <GeradorCodigos onUse={acrescentarBitmap} disabled={enviando} onBack={()=>setPainel('area')}
             onCopy={(canvas,nome)=>{
               const copia=document.createElement('canvas')
               copia.width=canvas.width;copia.height=canvas.height
               copia.getContext('2d').drawImage(canvas,0,0)
               setCodigoCopiado({canvas:copia,nome})
               setPainel('area')
-            }}/> : <div style={{marginTop:16}}>
+            }}/> : abaCodigo==='salvos' ? <div>{Object.entries(carregarCatalogoBmp()).map(([chave,item])=><button key={chave} className="btn btn-full" onClick={()=>{setCodigoBmp(chave);setAbaCodigo('vincular');buscarCodigoBmp(chave)}}>{chave} → {item.nome}</button>)}{!Object.keys(carregarCatalogoBmp()).length&&<p>Nenhum vínculo salvo.</p>}</div> : <div style={{marginTop:16}}>
             <strong>CÓDIGO DE BARRAS / QR CODE → BMP</strong>
             <input aria-label="Código para vincular" placeholder="Leia ou digite o código" value={codigoBmp} onChange={e=>alterarCodigoBmp(e.target.value)} disabled={enviando}/>
             <div className="edit-actions">
@@ -1520,8 +1587,9 @@ function App() {
               if(!codigoBmp.trim()){setResultadoCodigoBmp('Leia ou digite o código primeiro.');return}
               arquivoVinculo.current?.click()
             }}>VINCULAR BMP AO CÓDIGO</button>
-            <p role="status">{resultadoCodigoBmp}</p>
+            <button className="btn btn-full" onClick={()=>buscarCodigoBmp()}>LOCALIZAR BMP</button><p role="status">{resultadoCodigoBmp}</p>
           </div>}
+          {abaCodigo!=='gerar'&&abaCodigo!=='lc2d'&&<button className="btn btn-full" onClick={()=>setPainel('area')}>VOLTAR</button>}
         </section>}
         {painel==='imagens' && <section className="content-section">
           <input ref={bmpCatalogoRef} type="file" accept=".bmp,image/bmp,image/x-ms-bmp"
@@ -1534,15 +1602,15 @@ function App() {
             <button className="btn btn-full" onClick={()=>setBmpPendente(null)}>FECHAR</button>
             <footer className="ct-credit">Desenvolvido por Cássio Lucena • CEO Lucenaart</footer>
           </div></div>}
-          <EditorImagem imagemParaEditar={imagemParaEditar} onEditStart={() => setImagemParaEditar(null)}
-            onBitmap={bitmapIndustrial} encodeBitmap={encodeIndustrialBmp}
-            onSelectBmp={()=>bmpCatalogoRef.current?.click()} preview={preview} disabled={enviando}/>
+          <div style={{display:'grid',gridTemplateColumns:'repeat(3,minmax(0,1fr))',gap:6,padding:'8px 0'}}>
+            {[['EDITOR DE IMAGEM','image'],['EDITOR DE TEXTO','text'],['CRIAR DESENHO','draw']].map(([label,tab])=><button key={tab} className="btn" disabled={enviando} style={{minWidth:0,padding:'10px 4px',fontSize:11,borderRadius:6,whiteSpace:'normal'}} onClick={()=>trocarUniversal(tab)}>{label}</button>)}
+          </div>
         </section>}
 
         {painel==='trabalhos' && (        <section className="jobs-section">
           <h2>TRABALHOS SALVOS</h2>
-          <input aria-label="Nome do trabalho" type="text" value={nomeTrabalho}
-            onChange={e => setNomeTrabalho(e.target.value)} placeholder="Nome do trabalho" disabled={enviando} />
+          <input aria-label="Nome do novo trabalho" type="text" value={nomeTrabalho}
+            onChange={e => setNomeTrabalho(e.target.value)} placeholder="Nome do novo trabalho - Ex.: PRODUTO A" disabled={enviando} />
           <select aria-label="Trabalhos salvos" value={trabalhoSelecionado}
             onChange={e => setTrabalhoSelecionado(e.target.value)} disabled={enviando}>
             <option value="">Selecione um trabalho</option>
@@ -1554,26 +1622,34 @@ function App() {
             <button className="btn" disabled={enviando} onClick={abrirTrabalho}>ABRIR</button>
             <button className="btn" disabled={enviando} onClick={excluirTrabalho}>EXCLUIR</button>
             <button className="btn" disabled={enviando} onClick={() => importarRef.current?.click()}>IMPORTAR</button>
-            <button className="btn share-button" disabled={enviando} onClick={compartilharTrabalho}>COMPARTILHAR</button>
+            <button className="btn share-button" disabled={enviando} onClick={compartilharTrabalho}>EXPORTAR</button>
           </div>
+          <button className="btn" style={{width:'100%',marginTop:6}} disabled={enviando} onClick={()=>{setTrabalhoSelecionado('');setRetorno(trabalhos.length ? `${trabalhos.length} trabalho(s) na biblioteca. Selecione um trabalho na lista acima.` : 'Nenhum trabalho salvo na biblioteca.');document.querySelector('select[aria-label="Trabalhos salvos"]')?.focus()}}>📁 BIBLIOTECA DE TRABALHOS SALVOS ({trabalhos.length})</button>
           <input ref={importarRef} type="file" accept=".json,.ct120.json,application/json,text/json,text/plain"
             onChange={importarTrabalho} style={{ display: 'none' }} />
         </section>)}
         {painel==='bluetooth' && (<>        <section className="connection-section">
-          <h2>CONEXÃO</h2>
+          <h2>CONEXÃO BLUETOOTH</h2>
           <div className={`connection-status ${conectado ? 'online' : ''}`} role="status">
             <span aria-hidden="true">●</span> {status}
           </div>
-          <div className="connection-buttons">
-            <button className="btn" onClick={conectarCT120} disabled={enviando}>PROCURAR DISPOSITIVO</button>
-            <button className="btn" onClick={desconectarCT120} disabled={enviando}>DESCONECTAR</button>
+          <h3 style={{fontSize:14,color:'#1035cf'}}>Lista de dispositivos</h3>
+          <div style={{border:'1px solid #cbd5e1',borderRadius:6,maxHeight:180,overflowY:'auto',marginBottom:8}}>
+            {!dispositivosCT.length && <div style={{padding:14,textAlign:'center',color:'#64748b',fontSize:12}}>{buscandoCT?'Procurando dispositivos...':'Clique em Procurar dispositivo para localizar o CT120'}</div>}
+            {dispositivosCT.map(d=><button key={d.deviceId} disabled={buscandoCT||conectado||enviando} onClick={()=>setSelecionadoCT(d.deviceId)} style={{display:'block',width:'100%',textAlign:'left',padding:10,border:0,borderBottom:'1px solid #cbd5e1',background:selecionadoCT===d.deviceId?'#d9fafa':'#fff',color:'#172033'}}><strong>{d.name}</strong><div style={{fontSize:10,overflowWrap:'anywhere'}}>{d.deviceId}</div></button>)}
+          </div>
+          <div style={{display:'grid',gridTemplateColumns:'repeat(2,minmax(0,1fr))',gap:6}}>
+            <button className="btn" onClick={procurarCT120} disabled={enviando||buscandoCT||conectado||releOcupado}>{buscandoCT?'PROCURANDO...':'PROCURAR DISPOSITIVO'}</button>
+            <button className="btn" style={{background:'#16834a'}} onClick={()=>conectarCT120(dispositivosCT.find(d=>d.deviceId===selecionadoCT))} disabled={!selecionadoCT||buscandoCT||enviando||conectado}>CONECTAR</button>
+            <button className="btn" style={{background:'#d92742'}} onClick={desconectarCT120} disabled={enviando||!conectado}>DESCONECTAR</button>
+            <button className="btn" onClick={conectarQrCT120} disabled={enviando||buscandoCT||conectado||releOcupado}>CONECTAR POR QR CODE</button>
           </div>
         </section>        <section className="print-section">
           <h2>CONTROLE DE IMPRESSÃO</h2>
           <button
             className="btn btn-full print-button"
             onClick={imprimirPeloRele}
-            disabled={releOcupado}
+            disabled={releOcupado||buscandoCT}
             title="Iniciar impressão via Bluetooth"
           >
             {releOcupado ? 'CONECTANDO...' : '▶ INICIAR IMPRESSÃO'}
@@ -1582,14 +1658,16 @@ function App() {
             {releConectado ? '● IMPRESSÃO CONECTADA' : '● IMPRESSÃO DESCONECTADA'}
           </div>
         </section></>)}
-        {painel==='area' && <section><h2>ÁREA DE TRABALHO</h2><div className="result-box">{ordem.map(id => ({texto, imagem:imagemNome, adicional:textoAdicional})[id] || extras.find(i=>i.id===id)?.nome).filter(Boolean).join(' · ') || 'Nenhum conteúdo'}</div></section>}
         {painel==='mais' && (        <section className="log-section">
-          <div className="more-tools">
-            <button className="btn" onClick={()=>setExtraMenu('links')}>VÍNCULOS SALVOS</button>
-            <TesteImpressao onBitmap={bitmapIndustrial} disabled={enviando}/>
-            <button className="btn" onClick={()=>setExtraMenu('log')}>DETALHES DO ENVIO</button>
+          <style>{`.more-tools svg{width:23px;height:23px;align-self:center;flex-shrink:0}.more-tools button{white-space:normal;min-width:0}.more-tools>div>button{width:100%;background:transparent;border:0;box-shadow:none;margin:0;font-size:11px}`}</style><h2 style={{fontSize:16,margin:'4px 0 10px',color:'#1035cf'}}>MAIS</h2>
+          <div className="more-tools" style={{display:'grid',gridTemplateColumns:'repeat(2,minmax(0,1fr))',gap:8}}>
+            <button className="btn" style={moreButton} onClick={()=>setExtraMenu('links')}><Icon name="link"/>VÍNCULOS SALVOS</button>
+            <div style={{display:'flex',flexDirection:'column',justifyContent:'center',background:'linear-gradient(#244ce8,#1035cf)',borderRadius:7,color:'white',minWidth:0}}><Icon name="printer"/><TesteImpressao onBitmap={bitmapIndustrial} disabled={enviando}/></div>
+            <button className="btn" style={moreButton} onClick={()=>setExtraMenu('log')}><Icon name="list"/>DETALHES DO ENVIO</button>
+            <button className="btn" style={moreButton} onClick={()=>setExtraMenu('tech')}><Icon name="settings"/>FERRAMENTAS TÉCNICAS</button>
           </div>
-          {extraMenu&&<div className="modal-overlay"><div className="variable-modal effect-modal"><h2>{extraMenu==='links'?'VÍNCULOS SALVOS':'DETALHES DO ENVIO'}</h2>{extraMenu==='links'?<>{Object.entries(carregarCatalogoBmp()).length===0&&<p>Nenhum vínculo salvo.</p>}{Object.entries(carregarCatalogoBmp()).map(([key,r])=><div key={key}><p>{key} → {r.nome}</p><button className="btn" disabled={enviando} onClick={()=>{mostrarBmpCatalogo(r.nome,r.base64,key);setExtraMenu('');setPainel('area')}}>ABRIR</button><button className="btn" disabled={enviando} onClick={()=>{if(window.confirm('Excluir vínculo?')){const c=carregarCatalogoBmp();delete c[key];salvarCatalogoBmp(c);setExtraMenu('');}}}>EXCLUIR</button></div>)}</>:<div className="result-box" style={{whiteSpace:'pre-wrap'}}>{status} · {progresso}%<p>{retorno}</p></div>}<button className="btn btn-full" onClick={()=>setExtraMenu('')}>VOLTAR</button><footer className="ct-credit">Desenvolvido por Cássio Lucena • CEO Lucenaart</footer></div></div>}
+          {extraMenu==='tech'&&<FerramentasTecnicas disabled={enviando||releOcupado||buscandoCT} onBack={()=>setExtraMenu('')} onRelay={()=>{setExtraMenu('');imprimirPeloRele()}} onBitmap={(c,n)=>{setExtraMenu('');bitmapIndustrial(c,n)}}/>}
+          {extraMenu&&extraMenu!=='tech'&&<div className="modal-overlay"><div className="variable-modal effect-modal"><h2>{extraMenu==='links'?'VÍNCULOS SALVOS':'DETALHES DO ENVIO'}</h2>{extraMenu==='links'?<>{Object.entries(carregarCatalogoBmp()).length===0&&<p>Nenhum vínculo salvo.</p>}{Object.entries(carregarCatalogoBmp()).map(([key,r])=><div key={key}><p>{key} → {r.nome}</p><button className="btn" disabled={enviando} onClick={()=>{mostrarBmpCatalogo(r.nome,r.base64,key);setExtraMenu('');setPainel('area')}}>ABRIR</button><button className="btn" disabled={enviando} onClick={()=>{if(window.confirm('Excluir vínculo?')){const c=carregarCatalogoBmp();delete c[key];salvarCatalogoBmp(c);setExtraMenu('');}}}>EXCLUIR</button></div>)}</>:<div className="result-box" style={{whiteSpace:'pre-wrap'}}>{status} · {progresso}%<p>{retorno}</p></div>}<button className="btn btn-full" onClick={()=>setExtraMenu('')}>VOLTAR</button><footer className="ct-credit">Desenvolvido por Cássio Lucena • CEO Lucenaart</footer></div></div>}
         </section>)}
         {painel!=='mais' && <div className="result-box" role="status">{retorno}</div>}
       </main>
@@ -1623,88 +1701,25 @@ function App() {
           <footer className="ct-credit">Desenvolvido por Cássio Lucena • CEO Lucenaart</footer>
         </section>
       </div>}
-      {edicaoTexto && <div className="modal-overlay"><div className="variable-modal effect-modal" role="dialog" aria-modal="true" aria-label="Editar texto">
-        <h2>EDITAR TEXTO</h2>
-        <label>{edicaoTexto.bloco === 'adicional' ? 'Texto adicional' : 'Texto principal'}
-          <textarea className="ct-texto-editor-fixo" autoFocus rows={4} style={edicaoTexto.estilo} value={edicaoTexto.valor}
-            onSelect={e=>{selecaoEdicao.current={a:e.currentTarget.selectionStart,b:e.currentTarget.selectionEnd}}}
-            onChange={e=>{selecaoEdicao.current={a:0,b:0};setEdicaoTexto({...edicaoTexto, valor:e.target.value, estilo:{...edicaoTexto.estilo,tamanhos:undefined}})}}/>
-        </label>
-        <label>Fonte<select value={edicaoTexto.estilo.fontFamily} onChange={e=>alterarEstiloTexto('fontFamily', e.target.value)}>
-          {['Arial','Georgia','Courier New','Arial Black','cursive'].map(f=><option key={f}>{f}</option>)}
-          {fonts.map(f=><option key={f.name} value={f.name}>{f.label}</option>)}
-        </select></label>
-        <label className="btn btn-full ct-importar-fonte">IMPORTAR FONTE TTF / OTF<input type="file" accept=".ttf,.otf" style={{display:'none'}} onChange={e=>importFont(e,'editor')}/></label>
-        <label>Tamanho da letra · {edicaoTexto.estilo.fontSize} px
-          <input type="range" min="8" max="72" value={edicaoTexto.estilo.fontSize}
-            onChange={e=>alterarEstiloTexto('fontSize', Number(e.target.value))}/>
-        </label>
-        <div className="edit-actions">
-          <button type="button" className="btn" onPointerDown={e=>e.preventDefault()} onClick={()=>mudarTamanhoTexto(-1)}>− DIMINUIR</button>
-          <button type="button" className="btn" onPointerDown={e=>e.preventDefault()} onClick={()=>mudarTamanhoTexto(1)}>+ AUMENTAR</button>
+      {edicaoTexto && !editorAberto && <div className="modal-overlay"><div className="variable-modal effect-modal" role="dialog" aria-modal="true" aria-label="Editar texto" style={{width:'min(94vw,520px)',maxHeight:'90dvh',overflowY:'auto'}}>
+        <h2>{edicaoTexto.variavel?'EDITOR DE VARIÁVEIS':'EDITAR TEXTO'}</h2>
+        <div style={{height:'clamp(120px,24dvh,230px)',background:'#eff2fa',border:'1px solid #b8c8da',overflow:'auto',display:'flex',alignItems:'center'}}><pre style={{margin:'auto',padding:8,whiteSpace:'pre',fontFamily:'Arial',fontSize:16*zoomTexto/100,color:'#111'}}>{edicaoTexto.valor}</pre></div>
+        <label>{edicaoTexto.variavel?'Dados variáveis':'Texto original'}<textarea autoFocus rows={4} maxLength={2000} value={edicaoTexto.valor} onSelect={e=>{selecaoEdicao.current={a:e.currentTarget.selectionStart,b:e.currentTarget.selectionEnd}}} onChange={e=>{mudarTextoNormal(e.target.value);selecaoEdicao.current={a:e.target.selectionStart,b:e.target.selectionEnd}}} style={{width:'100%',boxSizing:'border-box',fontSize:16}}/></label>
+        {edicaoTexto.variavel && <button className="btn btn-full" onClick={()=>{setEtapaVariavel({tipo:'menu'});setEditorAberto(true)}}>DADOS VARIÁVEIS</button>}
+        <label>Zoom da prévia <span style={{float:'right'}}>{zoomTexto}%</span><input style={{width:'100%'}} type="range" min="50" max="300" step="10" value={zoomTexto} onChange={e=>setZoomTexto(Number(e.target.value))}/></label>
+        <div style={{display:'grid',gridTemplateColumns:'repeat(3,1fr)',gap:5}}>{['−','ZERAR','+'].map((v,i)=><button key={v} className="btn" onClick={()=>setZoomTexto(z=>i===1?100:Math.max(50,Math.min(300,z+(i===0?-10:10))))}>{v}</button>)}</div>
+        <p style={{fontSize:11,color:'#31577e',margin:'12px 0'}}>{edicaoTexto.variavel?'Dados variáveis':'Texto normal'}: envio nativo, sem conversão para BMP.</p>
+        <div style={{display:'grid',gridTemplateColumns:'repeat(2,1fr)',gap:5}}>
+          <button className="btn" disabled={!historicoTexto.past.length} onClick={()=>historicoNormal(false)}>↶ Desfazer</button><button className="btn" disabled={!historicoTexto.future.length} onClick={()=>historicoNormal(true)}>↷ Refazer</button>
+          <button className="btn" onClick={()=>setZoomTexto(100)}>↻ Restaurar ajustes</button><button className="btn" onClick={()=>mudarTextoNormal('')}>× Limpar tudo</button>
         </div>
-        {edicaoTexto.estilo.tamanhos && <div style={{...edicaoTexto.estilo,whiteSpace:'pre-wrap',overflowX:'auto',background:'#fff',padding:6}}>{previaTexto(edicaoTexto.valor,edicaoTexto.estilo)}</div>}
-        <label><input type="checkbox" checked={edicaoTexto.estilo.fontWeight==='bold'}
-          onChange={e=>alterarEstiloTexto('fontWeight',e.target.checked?'bold':'normal')}/> Negrito</label>
-        <label><input type="checkbox" checked={edicaoTexto.estilo.fontStyle==='italic'}
-          onChange={e=>alterarEstiloTexto('fontStyle',e.target.checked?'italic':'normal')}/> Itálico</label>
-        <div className="edit-actions"><button className="btn" onClick={aplicarEdicaoTexto}>APLICAR</button>
-          <button className="btn" onClick={()=>setEdicaoTexto(null)}>CANCELAR</button></div>
+        <div style={{display:'grid',gridTemplateColumns:'3fr 1fr',gap:5,marginTop:5}}><button className="btn" disabled={!edicaoTexto.valor.trim()} onClick={aplicarEdicaoTexto}>{edicaoTexto.variavel?'APLICAR VARIÁVEIS':'APLICAR TEXTO NORMAL'}</button><button className="btn" onClick={()=>setEdicaoTexto(null)}>VOLTAR</button></div>
         <footer className="ct-credit">Desenvolvido por Cássio Lucena • CEO Lucenaart</footer>
       </div></div>}
-      {efeito && <div className="modal-overlay"><div className="variable-modal effect-modal"><h2>EFEITOS DE TEXTO</h2><textarea value={texto} onChange={e=>setTexto(e.target.value)}/><select aria-label="Efeito de texto" style={{ boxSizing: 'border-box', width: '100%', height: 44, minHeight: 44, flexShrink: 0, padding: '0 8px', fontSize: 16, lineHeight: 'normal' }} value={efeito} onChange={e=>setEfeito(e.target.value)}><option value="negativo">Negativo</option><option value="vazado">Vazado</option><option value="normal">Normal — texto preto</option></select><select aria-label="Fonte do texto" style={{ boxSizing: 'border-box', width: '100%', height: 44, minHeight: 44, flexShrink: 0, padding: '0 8px', fontSize: 16, lineHeight: 'normal' }} value={fonteEfeito} onChange={e=>setFonteEfeito(e.target.value)}>{[['Arial','Sem serifa (estilo Arial)'],['Arial Black','Grossa'],['Georgia','Clássica serifada'],['Courier New','Máquina de escrever'],['Arial Narrow','Condensada'],['cursive','Manuscrita'],['sans-serif','Casual'],...fonts.map(f=>[f.name,f.label])].map(([v,n])=><option key={v} value={v}>{n}</option>)}</select><label className="btn btn-full">IMPORTAR FONTE TTF / OTF<input type="file" accept=".ttf,.otf" style={{display:'none'}} onChange={importFont}/></label><label><input type="checkbox" checked={boldE} onChange={e=>setBoldE(e.target.checked)}/> Negrito</label><label><input type="checkbox" checked={italicE} onChange={e=>setItalicE(e.target.checked)}/> Itálico</label>{[['Tamanho da letra',sizeE,setSizeE,8,160],['Espessura do contorno',strokeE,setStrokeE,1,10],['Margem',marginE,setMarginE,0,24]].map(([n,v,f,min,max])=><label key={n}>{n}: {v} px<input type="range" min={min} max={max} value={v} onChange={e=>f(+e.target.value)}/></label>)}<div style={{display:'flex',justifyContent:'center',background:'#eee',padding:6}}>
-        <canvas ref={effectCanvas} aria-label="Prévia do efeito de texto" hidden={!effectFits}
-          style={{maxWidth:'100%',maxHeight:'32dvh',objectFit:'contain',imageRendering:'pixelated'}}/>
-        {!effectFits && <span>{texto.trim() ? 'O texto excede o limite da imagem.' : 'Digite um texto para ver a prévia.'}</span>}
-      </div><div className="edit-actions"><button className="btn" disabled={!effectFits || enviando} onClick={aplicarEfeito}>APLICAR</button><button className="btn" onClick={()=>{if(origemEfeito && imagemBase64)setTexto('');setEfeito('')}}>VOLTAR</button></div><footer className="ct-credit">Desenvolvido por Cássio Lucena • CEO Lucenaart</footer></div></div>}
-      {editorAberto && (
-        <div className="modal-overlay">
-          <div className="variable-modal" ref={dialogoRef} key={etapaVariavel.tipo}
-            role="dialog" aria-modal="true" aria-labelledby="variable-dialog-title"
-            onKeyDown={event => {
-              if (event.key === 'Escape') fecharEditor()
-              if (event.key === 'Tab') {
-                const controles = dialogoRef.current?.querySelectorAll('button, input')
-                if (!controles?.length) return
-                const primeiro = controles[0]
-                const ultimo = controles[controles.length - 1]
-                if (event.shiftKey && document.activeElement === primeiro) {
-                  event.preventDefault()
-                  ultimo.focus()
-                } else if (!event.shiftKey && document.activeElement === ultimo) {
-                  event.preventDefault()
-                  primeiro.focus()
-                }
-              }
-            }}>
-            <h2 id="variable-dialog-title" className="variable-dialog-title">{dialogoVariavel.titulo}</h2>
-            <div className="variable-dialog-content">
-              {etapaVariavel.tipo === 'udi' ? (
-                <input type="number" min="0" max="9999" inputMode="numeric"
-                  aria-label="ID UDI (0 a 9999)" placeholder="ID UDI (0 a 9999)"
-                  value={udiId} onChange={event => setUdiId(event.target.value)} />
-              ) : (
-                <div className="variable-options">
-                  {dialogoVariavel.itens.map(item => (
-                    <button type="button" key={item.rotulo} className="variable-option"
-                      onClick={item.escolher}>{item.rotulo}</button>
-                  ))}
-                </div>
-              )}
-            </div>
-            <div className="variable-dialog-actions">
-              <button type="button" onClick={fecharEditor}>CANCELAR</button>
-              {etapaVariavel.tipo === 'udi' && (
-                <>
-                  <button type="button" onClick={() => adicionarToken('${udia' + clampUdi() + '}')}>GS1</button>
-                  <button type="button" onClick={() => adicionarToken('${udi' + clampUdi() + '}')}>ADICIONAR</button>
-                </>
-              )}
-            </div>
-            <footer className="ct-credit">Desenvolvido por Cássio Lucena • CEO Lucenaart</footer>
-          </div>
-        </div>
-      )}
+      {universalTab==='image' && <EditorImagem universalTabs={abasUniversal('image')} universalAction="image" onUniversalClose={()=>setUniversalTab(null)} onBitmap={(c,n)=>{bitmapIndustrial(c,n);setUniversalTab(null)}} encodeBitmap={encodeIndustrialBmp} preview={preview} disabled={enviando} onEditStart={()=>{}}/>}
+      {universalTab==='draw' && <div className="modal-overlay"><div className="variable-modal effect-modal ct-universal"><h2>EDITOR DE DESENHO PRO</h2>{abasUniversal('draw')}<EditorImagem universalTabs={abasUniversal('draw')} universalAction="draw" onUniversalClose={()=>setUniversalTab(null)} onBitmap={(c,n)=>{bitmapIndustrial(c,n);setUniversalTab(null)}} encodeBitmap={encodeIndustrialBmp} onSelectBmp={()=>trocarUniversal('image')} disabled={enviando} onEditStart={()=>{}}/><button className="btn" onClick={()=>setUniversalTab(null)}>VOLTAR</button></div></div>}
+      {efeito && <EditorTextoPRO tabs={abasUniversal('text')} text={texto} disabled={enviando} encodeBitmap={encodeIndustrialBmp} onBitmap={(c,n)=>{bitmapIndustrial(c,n);setTexto('');setEfeito('');setUniversalTab(null)}} onClose={()=>{setUniversalTab(null);if(origemEfeito && imagemBase64)setTexto('');setEfeito('')}}/>}
+      {editorAberto && <DadosVariaveisPRO/>}
     </div>
   )
 }

@@ -98,3 +98,50 @@ label{display:block;font-size:16px;margin-bottom:6px}input[type=text],input:not(
 /* Arraste horizontal dos objetos, sem alterar dimensões de impressão. */
 .ct-area-fixa > [data-peca], .ct-conteudo-composto > img[data-peca]{touch-action:pan-y!important;cursor:grab;user-select:none;-webkit-user-select:none;-webkit-user-drag:none;position:relative;}
 .ct-arrastando{z-index:5;cursor:grabbing!important;opacity:.8;outline:2px dashed #1039d8!important;}
+
+/* Dois editores, padrão EXE, adaptado ao celular. */
+.text-tools-row{grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;margin-top:8px}.text-tools-row .btn-full{font-size:11px;font-weight:700;min-height:44px}
+
+/* Dois editores com largura igual */
+.text-tools-row { display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 5px; }
+.text-tools-row .btn { width: 100%; }
+
+/* Editor Universal PRO — controles compactos para celular */
+.ct-universal{width:100%;max-width:560px;gap:8px}.ct-universal-nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}.ct-universal textarea{min-height:60px;height:72px}.ct-universal-strip{display:flex;overflow-x:auto;gap:5px;flex-shrink:0;padding:5px 0}.ct-universal-tool{flex:0 0 85px;min-height:64px;border:1px solid #cbd5e1;border-radius:7px;background:#f1f5fa;color:#1056a5;font-size:11px;font-weight:bold}.ct-universal-tool strong{display:block;font-size:22px}.ct-universal-tool.active{background:#1039d8;color:white}.ct-universal-adjust{display:flex;align-items:center;gap:8px}.ct-universal-adjust .btn{min-width:42px}.ct-universal-reset{display:block;margin:5px auto;min-width:90px}.ct-universal>div:has(>canvas){min-height:140px;align-items:center;flex-shrink:0}
+
+/* Página principal — padrão EXE */
+.ct-plus-vazio{margin:auto;display:block;border:0;background:transparent;color:#1039d8;font-size:30px;font-weight:bold;min-width:44px;min-height:44px;cursor:pointer}.ct-nav-pecas{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;margin-top:5px}.ct-nav-pecas .btn{background:#0734ce;min-height:36px}.content-section .edit-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}.ct-conteudo-composto>textarea{border:1px solid #d1d5db;border-radius:4px;min-height:30px;resize:none}.ct-peca-ativa{outline:1px solid #2584cc;outline-offset:1px;border-radius:3px}.work-preview.ct-area-fixa,.ct-conteudo-fixo{align-items:flex-start!important}.ct-area-fixa> [data-peca]{touch-action:none!important}.ct-conteudo-composto>img[data-peca]{touch-action:none!important}
+
+/* Página principal: padrão EXE compacto para toque. */
+.ct-nav-pecas{grid-template-columns:repeat(4,minmax(0,1fr));}
+.ct-nav-pecas .btn{font-size:10px;padding:5px 2px;min-height:40px;}
+.content-section .text-tools-row{grid-template-columns:repeat(3,minmax(0,1fr))!important;}
+.content-section .text-tools-row .btn{font-size:10px;padding:5px 2px;}
+.content-section .edit-actions{grid-template-columns:repeat(2,minmax(0,1fr));}
+.content-section .edit-actions .btn{min-height:40px;}
+.ct-conteudo-fixo{height:76px;min-height:76px;max-height:76px;overflow:auto;}
+.ct-plus-vazio{align-self:center;flex-shrink:0;}
+
+.ct-universal-nav{grid-template-columns:repeat(3,minmax(0,1fr));flex-shrink:0}.ct-universal-nav .btn{border-radius:6px;background:#173bd4;min-height:40px;font-size:10px;padding:5px}.ct-universal-nav .btn[aria-pressed=true]{outline:2px solid #8bb5ff;outline-offset:-2px}
+
+/* PRO: janela compartilhada, responsiva e segura para iOS/Android. */
+.ct-pro-overlay{padding:12px!important;}
+.ct-pro-shell{width:min(100%,900px)!important;max-width:900px!important;height:min(820px,92dvh);max-height:92dvh!important;display:flex!important;flex-direction:column;gap:6px;padding:10px!important;overflow:hidden!important;background:#fff;border-radius:12px;min-height:0;}
+.ct-pro-shell>.ct-universal-nav{flex:none;margin:0;}
+.ct-pro-shell>h2{flex:none;margin:0;font-size:17px;color:#1539ce;}
+.ct-pro-shell>.text-pro-native,.ct-pro-shell>.image-pro-native{display:flex;flex-direction:column;flex:1;min-height:0;min-width:0;overflow:hidden;}
+.ct-pro-scroll{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;}
+.ct-pro-shell .prostage,.ct-pro-shell #ctImgStage{height:clamp(110px,30dvh,300px);}
+.ct-pro-shell .ct-pro-final{flex:none;display:flex;gap:5px;background:white;margin:4px 0 0!important;}
+.ct-pro-shell .ct-pro-final button{min-height:44px;flex:1;}
+.ct-pro-shell .ct-pro-final button:first-child{flex:2;}
+.ct-pro-shell iframe{width:100%!important;flex:1;min-height:0;height:0!important;border:0;}
+.ct-pro-shell .ct-pro-scroll .cttools button{min-height:40px;}
+@media(max-width:600px),(max-height:500px){
+.ct-pro-overlay{padding:0!important;}
+.ct-pro-shell{width:100%!important;max-width:none!important;height:100dvh;max-height:100dvh!important;border-radius:0!important;padding:max(6px,env(safe-area-inset-top)) max(6px,env(safe-area-inset-right)) max(6px,env(safe-area-inset-bottom)) max(6px,env(safe-area-inset-left))!important;}
+.ct-pro-shell .ct-universal-nav .btn{min-height:44px;}
+.ct-pro-shell .ct-pro-scroll textarea,.ct-pro-shell .ct-pro-scroll select{font-size:16px;}
+.ct-pro-shell .ct-pro-scroll .cttools{flex-wrap:wrap;}
+.ct-pro-shell .ct-pro-scroll .cttools button{flex:1 1 42%;}
+}
