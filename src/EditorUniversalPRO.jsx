@@ -1,0 +1,8 @@
+import {useEffect,useRef,useState} from 'react'
+import editorHTML from './EditorUniversalPRO.html?raw'
+export default function EditorUniversalPRO({preview,onBitmap,onClose}){
+ const frame=useRef(null), [error,setError]=useState('');
+ const callbacks=useRef({onBitmap,onClose,preview}); callbacks.current={onBitmap,onClose,preview};
+ useEffect(()=>{let alive=true;async function receive(e){if(e.source!==frame.current?.contentWindow||e.data?.ctUniversal!==true)return;const m=e.data;try{if(m.type==='ready'){e.source.postMessage({ctUniversalStart:true,preview:callbacks.current.preview},'*');}else if(m.type==='close'){callbacks.current.onClose();}else if(m.type==='error'){setError(m.message);}else if(m.type==='apply'){const im=new Image();im.src='data:image/bmp;base64,'+m.data;await im.decode();if(!alive)return;const c=document.createElement('canvas');c.width=im.naturalWidth;c.height=im.naturalHeight;const g=c.getContext('2d');g.fillStyle='white';g.fillRect(0,0,c.width,c.height);g.drawImage(im,0,0);callbacks.current.onBitmap(c,m.name||'universal.bmp');}}catch(err){if(alive)setError(String(err.message||err));}}window.addEventListener('message',receive);return()=>{alive=false;window.removeEventListener('message',receive)}},[]);
+ return <div role="dialog" aria-label="Editor Universal PRO" style={{position:'fixed',inset:0,zIndex:10000,background:'white',display:'flex',flexDirection:'column',padding:'env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)'}}><iframe ref={frame} title="Editor Universal PRO" srcDoc={editorHTML} style={{border:0,width:'100%',flex:1,minHeight:0}}/>{error&&<div style={{padding:8,color:'#a00'}}>{error}<button onClick={onClose}>VOLTAR</button></div>}</div>
+}

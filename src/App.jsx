@@ -1,8 +1,7 @@
-import EditorTextoPRO from './EditorTextoPRO.jsx'
+import EditorUniversalPRO from './EditorUniversalPRO.jsx'
 import LeitorLC2D from './LeitorLC2D.jsx'
 import { flushSync } from 'react-dom'
 import { organizarLeitura } from './organizarLeitura.mjs'
-import EditorImagem from './EditorImagem.jsx'
 import GeradorCodigos from './GeradorCodigos.jsx'
 import TesteImpressao from './TesteImpressao.jsx'
 import { Fragment, useEffect, useRef, useState } from 'react'
@@ -373,6 +372,19 @@ function App() {
     const estilo = formatacao[bloco] || {}
     setEdicaoTexto({ bloco, variavel, valor: textoLivre(bloco) ? textosLivres[bloco] || '' : bloco === 'adicional' ? textoAdicional : texto,
       estilo: { fontFamily: 'Arial', fontSize: 16, ...estilo } })
+  }
+  function abrirTextoNativo() {
+    setEditorAberto(false)
+    setModo('text')
+    const alvo=ativo
+    if (!alvo.startsWith('imagem') && !valorPeca(alvo).includes('${')) {
+      abrirEdicaoTexto(alvo,false)
+      return
+    }
+    const novo='livre-'+crypto.randomUUID()
+    setZoomTexto(100);setHistoricoTexto({past:[],future:[]})
+    selecaoEdicao.current={a:0,b:0}
+    setEdicaoTexto({bloco:novo,variavel:false,valor:'',estilo:{fontFamily:'Arial',fontSize:16},novoApos:alvo})
   }
   function abrirNovaVariavel() {
     const alvo=ativo
@@ -1546,7 +1558,7 @@ function App() {
               <style>{`.input-panel .ct-grid-quatro,.input-panel .ct-grid-tres{display:grid!important;gap:4px!important;width:100%;grid-template-columns:repeat(4,minmax(0,1fr))!important}.input-panel .ct-grid-tres{grid-template-columns:repeat(3,minmax(0,1fr))!important}.input-panel .ct-grid-quatro>.btn,.input-panel .ct-grid-tres>.btn{width:100%!important;min-width:0!important;margin:0!important;min-height:40px;height:auto;padding:6px 3px!important;font-size:11px!important;white-space:normal!important;line-height:1.15;border-radius:7px!important}`}</style>
               <div className="ct-nav-pecas ct-grid-quatro"><button className="btn" onClick={()=>moverPeca(-1)} disabled={enviando}>← Anterior</button><button className="btn" onClick={()=>moverPeca(1)} disabled={enviando}>Próximo →</button><button className="btn" onClick={duplicarPeca} disabled={enviando||!pecasVisiveis.includes(ativo)}>Duplicar</button><button className="btn" onClick={novoCampo} disabled={enviando}>Inserir no final</button></div>
               {<div className="text-tools-row ct-grid-tres">
-                <button className="btn btn-full" ref={textoBotaoRef} disabled={enviando} onClick={()=>{setModo('text');abrirEdicaoTexto(blocoAtivo)}}>EDITOR DE TEXTO</button>
+                <button className="btn btn-full" ref={textoBotaoRef} disabled={enviando} onClick={abrirTextoNativo}>EDITOR DE TEXTO</button>
                 <button className="btn btn-full" disabled={enviando} ref={editorBotaoRef} onClick={abrirNovaVariavel}>EDITOR DE VARIÁVEIS</button>
                 <button className="btn btn-full" disabled={enviando} onClick={() => {
                   if(origemEfeito && (!selecionada || selecionada.id==='imagem')) {
@@ -1570,7 +1582,7 @@ function App() {
           {enviando && <button className="btn stop" onClick={pararEnvio}>Parar envio</button>}
           <div className="progress-label">{enviando ? "ENVIANDO" : "AGUARDANDO ENVIO"} • {progresso}%</div><progress max="100" value={progresso} />
         </section>
-        <nav className="nav-grid">{[['texto','texto','TEXTO'],['variaveis','variaveis','VARIÁVEIS'],['codigos','codigos','CÓDIGOS'],['imagens','imagens','IMAGENS'],['icones','grid','ÍCONES'],['area','grid','ÁREA'],['trabalhos','folder','TRABALHOS'],['novo','novo','NOVO'],['mais','grid','MAIS'],['bluetooth','printer','DATADOR']].map(([id,icone,nome]) => <button key={id} className={'btn '+(painel===id?'selected':'')} disabled={enviando} onClick={()=>{if(id==='novo'){novoTrabalho();setPainel('texto');return}editarId.current=null;if(id==='texto'||id==='variaveis'){flushSync(()=>setPainel('area'));if(id==='texto')textoBotaoRef.current?.click();else editorBotaoRef.current?.click();return}setPainel(id)}}><Icon name={icone}/>{nome}</button>)}</nav>
+        <nav className="nav-grid">{[['texto','texto','TEXTO'],['variaveis','variaveis','VARIÁVEIS'],['codigos','codigos','CÓDIGOS'],['imagens','imagens','IMAGENS'],['icones','grid','ÍCONES'],['area','grid','ÁREA'],['trabalhos','folder','TRABALHOS'],['novo','novo','NOVO'],['mais','grid','MAIS'],['bluetooth','printer','DATADOR']].map(([id,icone,nome]) => <button key={id} className={'btn '+(painel===id?'selected':'')} disabled={enviando} onClick={()=>{if(id==='novo'){novoTrabalho();setPainel('texto');return}editarId.current=null;if(id==='imagens'){setPreviaUniversal(null);setEfeito('');setUniversalTab('image');return}if(id==='texto'||id==='variaveis'){flushSync(()=>setPainel('area'));if(id==='texto')abrirTextoNativo();else abrirNovaVariavel();return}setPainel(id)}}><Icon name={icone}/>{nome}</button>)}</nav>
         {painel==='codigos' && <section className="content-section" style={{position:'fixed',inset:0,zIndex:9999,background:'white',overflowY:'auto',boxSizing:'border-box',padding:'max(64px, calc(env(safe-area-inset-top, 0px) + 12px)) 12px calc(env(safe-area-inset-bottom, 0px) + 12px)',paddingTop:'max(64px, calc(env(safe-area-inset-top, 0px) + 12px))'}}><h2 style={{color:'#1035cf',margin:'0 0 10px'}}>EDITOR DE CÓDIGOS PRO</h2>
           <div className="edit-actions">
             <button className="btn" onClick={()=>setAbaCodigo('gerar')}>Gerar</button>
@@ -1626,7 +1638,7 @@ function App() {
             <footer className="ct-credit">Desenvolvido por Cássio Lucena • CEO Lucenaart</footer>
           </div></div>}
           <div style={{display:'grid',gridTemplateColumns:'repeat(3,minmax(0,1fr))',gap:6,padding:'8px 0'}}>
-            {[['EDITOR DE IMAGEM','image'],['EDITOR DE TEXTO','text'],['CRIAR DESENHO','draw']].map(([label,tab])=><button key={tab} className="btn" disabled={enviando} style={{minWidth:0,padding:'10px 4px',fontSize:11,borderRadius:6,whiteSpace:'normal'}} onClick={()=>trocarUniversal(tab)}>{label}</button>)}
+            <button className="btn" disabled={enviando} onClick={()=>{setPreviaUniversal(null);setUniversalTab('image');setEfeito('')}}>EDITOR UNIVERSAL PRO</button>
           </div>
         </section>}
 
@@ -1739,9 +1751,7 @@ function App() {
         <div style={{display:'grid',gridTemplateColumns:'3fr 1fr',gap:5,marginTop:5}}><button className="btn" disabled={!edicaoTexto.valor.trim()} onClick={aplicarEdicaoTexto}>{edicaoTexto.variavel?'APLICAR VARIÁVEIS':'APLICAR TEXTO NORMAL'}</button><button className="btn" onClick={()=>setEdicaoTexto(null)}>VOLTAR</button></div>
         <footer className="ct-credit">Desenvolvido por Cássio Lucena • CEO Lucenaart</footer>
       </div></div>}
-      {universalTab==='image' && <EditorImagem universalTabs={abasUniversal('image')} universalAction="image" onUniversalClose={()=>{editarId.current=null;setPreviaUniversal(null);setUniversalTab(null)}} onBitmap={(c,n)=>{bitmapIndustrial(c,n);setPreviaUniversal(null);setUniversalTab(null)}} encodeBitmap={encodeIndustrialBmp} preview={previaUniversal} disabled={enviando} onEditStart={()=>{}}/>}
-      {universalTab==='draw' && <div className="modal-overlay"><div className="variable-modal effect-modal ct-universal"><h2>EDITOR DE DESENHO PRO</h2>{abasUniversal('draw')}<EditorImagem universalTabs={abasUniversal('draw')} universalAction="draw" onUniversalClose={()=>setUniversalTab(null)} onBitmap={(c,n)=>{bitmapIndustrial(c,n);setUniversalTab(null)}} encodeBitmap={encodeIndustrialBmp} onSelectBmp={()=>trocarUniversal('image')} disabled={enviando} onEditStart={()=>{}}/><button className="btn" onClick={()=>setUniversalTab(null)}>VOLTAR</button></div></div>}
-      {efeito && <EditorTextoPRO tabs={abasUniversal('text')} text={texto} disabled={enviando} encodeBitmap={encodeIndustrialBmp} onBitmap={(c,n)=>{bitmapIndustrial(c,n);setTexto('');setEfeito('');setUniversalTab(null)}} onClose={()=>{setUniversalTab(null);if(origemEfeito && imagemBase64)setTexto('');setEfeito('')}}/>}
+      {universalTab && <EditorUniversalPRO preview={previaUniversal} onClose={()=>{editarId.current=null;setPreviaUniversal(null);setUniversalTab(null);setEfeito('')}} onBitmap={(c,n)=>{bitmapIndustrial(c,n);setPreviaUniversal(null);setUniversalTab(null);setEfeito('')}}/>}
       {editorAberto && <DadosVariaveisPRO/>}
     </div>
   )
