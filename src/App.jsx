@@ -38,7 +38,7 @@ function IconesPRO({onSymbol,onBitmap,disabled,onBack}) {
  useEffect(()=>{let active=true;canvas.current=null;V(null);if(sel)draw(sel,pct).then(c=>{if(active){canvas.current=c;V({url:c.toDataURL(),w:c.width,h:c.height})}}).catch(e=>{if(active)E(e.message)});return()=>{active=false}},[sel,pct]);
  async function importar(e){const f=e.target.files?.[0];e.target.value='';if(!f)return;let u;try{if(f.size>10485760)throw Error('Limite de 10 MB');u=URL.createObjectURL(f);const c=await draw({preview:u},100);select({nome:f.name.replace(/\.[^.]+$/,'.bmp'),preview:c.toDataURL()})}catch(e){E('Não foi possível importar: '+e.message)}finally{if(u)URL.revokeObjectURL(u)}}
  function salvar(){const nome=window.prompt('Nome do ícone',sel.nome.replace(/\.bmp$/i,''));if(!nome?.trim())return;const item={id:sel.id||crypto.randomUUID(),nome:nome.trim().replace(/\.bmp$/i,'')+'.bmp',preview:sel.id?sel.preview:canvas.current.toDataURL()};if(persist([...meus.filter(i=>i.id!==item.id),item])){select(item);C('Meus ícones');B('')}}
- async function usar(){try{if(sel.symbol&&pct===100)onSymbol(sel.symbol);else onBitmap(await draw(sel,pct),sel.nome.replace(/\.bmp$/i,'')+'.bmp')}catch(e){E(e.message)}}
+ async function usar(){try{onBitmap(await draw(sel,pct),sel.nome.replace(/\.bmp$/i,'')+'.bmp')}catch(e){E(e.message)}}
  async function exportar(){try{const c=await draw(sel,pct),w=c.width,h=c.height,stride=Math.ceil(w/32)*4,b=new Uint8Array(62+stride*h),v=new DataView(b.buffer),d=c.getContext('2d').getImageData(0,0,w,h).data;b[0]=66;b[1]=77;v.setUint32(2,b.length,true);v.setUint32(10,62,true);v.setUint32(14,40,true);v.setInt32(18,w,true);v.setInt32(22,h,true);v.setUint16(26,1,true);v.setUint16(28,1,true);v.setUint32(34,stride*h,true);v.setUint32(46,2,true);b.set([255,255,255,0],58);for(let y=0;y<h;y++)for(let x=0;x<w;x++)if(d[(y*w+x)*4]>127)b[62+(h-1-y)*stride+(x>>3)]|=128>>(x%8);const f=new File([b],sel.nome.replace(/\.bmp$/i,'')+'.bmp',{type:'image/bmp'});if(navigator.canShare?.({files:[f]})){await navigator.share({files:[f]});return}const u=URL.createObjectURL(f),a=document.createElement('a');a.href=u;a.download=f.name;a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)}catch(e){if(e.name!=='AbortError')E(e.message)}}
  const cats=['Todos',...Object.keys(gruposIconesPRO),'Meus ícones'];const entries=[...Object.entries(gruposIconesPRO).map(([g,s])=>[g,s.split(' ').map(symbol=>({symbol,nome:nomesIconesPRO[symbol]||symbol}))]),['Meus ícones',meus]];
  const btn={background:'#1035cf',color:'white',border:0,borderRadius:7,padding:'10px 8px',fontWeight:700,fontSize:12};
@@ -60,6 +60,45 @@ function FerramentasTecnicas({onBitmap,onRelay,onBack,disabled}) {
  function imagem(i){const c=document.createElement('canvas');c.width=240;c.height=120;const x=c.getContext('2d');x.fillStyle='white';x.fillRect(0,0,240,120);x.fillStyle='black';for(let y=0;y<120;y++)for(let a=0;a<240;a++)if([y%4===0,a%4===0,a%3===0&&y%3===0,a>=10&&a<=229&&y>=10&&y<=109,a%12===0||y%12===0][i])x.fillRect(a,y,1,1);onBitmap(c,'diagnostico.bmp');}
  function calcular(){try{const v=val.map(t=>Number(t.trim().replace(',','.')));if(v.some(n=>!Number.isFinite(n)||n<=0))throw Error('Informe valores positivos.');if(aba==='encoder'){const circ=Math.PI*v[0],rpm=v[2]*1000/circ;O(`Circunferência: ${fmt(circ)} mm\nRotação: ${fmt(rpm)} rpm\nFrequência: ${fmt(rpm*v[1]/60)} Hz\nResolução encoder: ${fmt(v[1]/circ)} pulsos/mm\nDPI equivalente: ${fmt(v[1]/circ*25.4)}\nPontos de impressão/s: ${fmt(v[2]*1000/60*v[3]/25.4)}`)}else if(aba==='tinta'){const consumo=v[2]*v[3]/1e9,total=v[0]/consumo;O(`Consumo teórico: ${fmt(consumo,6)} ml/impressão\nRendimento teórico: ${fmt(Math.floor(total),0)} impressões\nCusto de tinta: R$ ${fmt(v[1]/total,6)}/impressão\nNão inclui purgas, perdas ou múltiplas gotas por ponto.`)}else{const dpi=v[0];if(!Number.isInteger(dpi)||dpi<25||dpi>1200)throw Error('DPI inválido (25 a 1200).');const mm=Math.floor(470*25.4/dpi),w=Math.round(mm*dpi/25.4)+5,c=document.createElement('canvas');c.width=w;c.height=64;const x=c.getContext('2d');x.fillStyle='white';x.fillRect(0,0,w,64);x.fillStyle='black';x.fillRect(2,45,w-4,1);for(let n=0;n<=mm;n++){const a=2+Math.round(n*dpi/25.4),y=n%10===0?5:n%5===0?15:30;x.fillRect(a,y,1,46-y)}onBitmap(c,`regua-${mm}mm-${dpi}dpi.bmp`)}}catch(e){O(e.message)}}
  return <div className="modal-overlay"><div className="variable-modal effect-modal" style={{maxHeight:'85dvh',overflowY:'auto'}}><h2>FERRAMENTAS TÉCNICAS</h2>{!aba?<>{[['DIAGNÓSTICO DE IMPRESSÃO','diag'],['RÉGUA DE CALIBRAÇÃO','regua'],['CALCULADORA INDUSTRIAL','encoder'],['RENDIMENTO DO CARTUCHO','tinta']].map(([n,a])=><button key={a} className="btn" style={btn} onClick={()=>abrir(a)}>{n}</button>)}<button className="btn" style={btn} disabled={disabled} onClick={()=>{if(window.confirm('Acionar impressão pelo relé LUCENAART-PRINT?'))onRelay()}}>ACIONAR RELÉ</button></>:aba==='diag'?<>{['Linhas horizontais','Linhas verticais','Pontos alternados','Área chapada','Grade'].map((n,i)=><button key={n} className="btn" style={btn} disabled={disabled} onClick={()=>imagem(i)}>{n}</button>)}</>:<><h3>{aba==='encoder'?'ENCODER E VELOCIDADE':aba==='tinta'?'ESTIMATIVA DE RENDIMENTO':'RÉGUA DE CALIBRAÇÃO'}</h3>{configs[aba].map(([n],i)=><label key={n} style={{display:'block',margin:'8px 0'}}>{n}<input style={{display:'block',width:'100%',boxSizing:'border-box'}} inputMode="decimal" value={val[i]} onChange={e=>V(a=>a.map((t,j)=>j===i?e.target.value:t))}/></label>)}<button className="btn" style={btn} disabled={disabled&&aba==='regua'} onClick={calcular}>{aba==='regua'?'GERAR':'CALCULAR'}</button>{out&&<pre style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>{out}</pre>}</>}<button className="btn" style={btn} onClick={()=>aba?abrir(''):onBack()}>VOLTAR</button></div></div>
+}
+
+// Biblioteca de trabalhos: IndexedDB mantém os originais sem a quota do localStorage.
+async function armazenarTrabalhos(transformar) {
+  const db = await new Promise((resolve, reject) => {
+    const req = indexedDB.open('ct120_trabalhos_v2', 1)
+    req.onupgradeneeded = () => {
+      if (!req.result.objectStoreNames.contains('projetos')) req.result.createObjectStore('projetos')
+    }
+    req.onsuccess = () => resolve(req.result)
+    req.onerror = () => reject(req.error)
+    req.onblocked = () => reject(new Error('Feche outras janelas do CT120 e tente novamente.'))
+  })
+  try {
+    return await new Promise((resolve, reject) => {
+      const tx = db.transaction('projetos', 'readwrite')
+      const store = tx.objectStore('projetos')
+      let lista, falha
+      tx.oncomplete = () => resolve(lista)
+      tx.onabort = () => reject(falha || tx.error || new Error('Não foi possível gravar os trabalhos.'))
+      const req = store.get('lista')
+      req.onsuccess = () => {
+        try {
+          const migrar = req.result === undefined
+          const anterior = migrar ? JSON.parse(localStorage.getItem('ct120_trabalhos') || '[]') : req.result
+          if (!Array.isArray(anterior)) throw new Error('Biblioteca de trabalhos inválida.')
+          lista = [...(transformar ? transformar(anterior) : anterior)].sort((a,b) => a.nome.localeCompare(b.nome))
+          // A chave existente, mesmo vazia, impede reimportar trabalhos excluídos.
+          // A biblioteca antiga permanece intacta como backup.
+          if (migrar || transformar) store.put(lista, 'lista')
+        } catch (error) {
+          falha = error
+          tx.abort()
+        }
+      }
+    })
+  } finally {
+    db.close()
+  }
 }
 
 function App() {
@@ -92,6 +131,7 @@ function App() {
   const [imagemParaEditar, setImagemParaEditar] = useState(null)
   const [imagemNome, setImagemNome] = useState('')
   const [imagemBase64, setImagemBase64] = useState('')
+  const [imagemEditavel,setImagemEditavel]=useState(null)
   const [preview, setPreview] = useState('')
   const [nomeTrabalho, setNomeTrabalho] = useState('')
   const [trabalhos, setTrabalhos] = useState([])
@@ -110,18 +150,18 @@ function App() {
   // Importar/Compartilhar usam o seletor/compartilhamento do iOS.
   // =========================================================
   useEffect(() => {
-    try {
-      const salvos = JSON.parse(localStorage.getItem('ct120_trabalhos') || '[]')
-      if (Array.isArray(salvos)) setTrabalhos(salvos.sort((a, b) => a.nome.localeCompare(b.nome)))
-    } catch {
-      setTrabalhos([])
-    }
+    let ativo = true
+    armazenarTrabalhos().then(lista => {
+      if (ativo) setTrabalhos(lista)
+    }).catch(error => {
+      if (ativo) setRetorno('ERRO ao carregar trabalhos: ' + error.message)
+    })
+    return () => { ativo = false }
   }, [])
 
-  function persistirTrabalhos(lista) {
-    const ordenada = [...lista].sort((a, b) => a.nome.localeCompare(b.nome))
-    setTrabalhos(ordenada)
-    localStorage.setItem('ct120_trabalhos', JSON.stringify(ordenada))
+  async function persistirTrabalhos(transformar) {
+    const lista = await armazenarTrabalhos(transformar)
+    setTrabalhos(lista)
   }
 
   const [textoAdicional, setTextoAdicional] = useState('')
@@ -134,9 +174,10 @@ function App() {
   const inicioArraste = useRef(null)
   const ultimoToque = useRef(null)
   const [previaUniversal,setPreviaUniversal]=useState(null)
+  const [projetoUniversal,setProjetoUniversal]=useState(null)
   function abrirPeca(id){
     if(enviando)return
-    if(id.startsWith("imagem")){editarId.current=id;setPreviaUniversal(imagens.find(i=>i.id===id)?.preview||null);setEfeito("");setUniversalTab("image")}
+    if(id.startsWith("imagem")){editarId.current=id;setPreviaUniversal(imagens.find(i=>i.id===id)?.preview||null);setProjetoUniversal(imagens.find(i=>i.id===id)?.editableImage||null);setEfeito("");setUniversalTab("image")}
     else abrirEdicaoTexto(id,valorPeca(id).includes("${"))
   }
   function toquePeca(id){const agora=Date.now(),ant=ultimoToque.current;ultimoToque.current={id,agora};if(ant?.id===id&&agora-ant.agora<350){ultimoToque.current=null;abrirPeca(id)}}
@@ -157,6 +198,7 @@ function App() {
     setModo('text');setPainel('area')
   }
   function inserirBitmapIcone(c,nome) {
+    editarId.current=null
     const vazio=textoLivre(blocoAtivo)&&!valorPeca(blocoAtivo)&&!imagemSelecionada
     const novo=imagemBase64?'imagem-'+crypto.randomUUID():'imagem'
     let raw='';for(const byte of encodeIndustrialBmp(c))raw+=String.fromCharCode(byte)
@@ -174,11 +216,71 @@ function App() {
       setOrdem(a=>{const b=[...a]; const pos=id===null?b.length:b.indexOf(id); b.splice(pos<0?b.length:pos,0,novo); return b})
       setBlocoAtivo(novo); setImagemSelecionada(false)
     })
-    document.getElementById(novo)?.focus()
-    cursorIcone.current={id:novo,a:0,b:0}
+    cursorIcone.current=null
   }
   const editarId = useRef(null)
-  const imagens = [...(preview ? [{id:'imagem',preview,nome:imagemNome,base64:imagemBase64}] : []), ...extras]
+  const imagens = [...(preview ? [{id:'imagem',preview,nome:imagemNome,base64:imagemBase64,editableImage:imagemEditavel}] : []), ...extras]
+
+  const resizeDrag=useRef(null)
+  const [resizeVisual,setResizeVisual]=useState(null)
+  const codigoProtegido=nome=>/^(qrcode|datamatrix|code128|gs1-128|ean13|ean8|itf14|upca|code39|code93|interleaved2of5|pdf417)\.bmp$/i.test(nome||'')
+  function iniciarResize(e,img){
+    if(enviando||e.button!==0||resizeDrag.current)return
+    e.preventDefault();e.stopPropagation()
+    const el=e.currentTarget, foto=el.parentElement.querySelector('img')
+    if(!foto?.naturalWidth)return
+    const r=foto.getBoundingClientRect()
+    const c=document.createElement('canvas')
+    c.width=foto.naturalWidth;c.height=foto.naturalHeight
+    const ctx=c.getContext('2d');ctx.fillStyle='white';ctx.fillRect(0,0,c.width,c.height);ctx.drawImage(foto,0,0)
+    const d={id:img.id,img,c,x:e.clientX,y:e.clientY,w:r.width,h:r.height,pointer:e.pointerId,fator:1}
+    resizeDrag.current=d;setImagemSelecionada(img.id);ultimoToque.current=null
+    el.setPointerCapture(e.pointerId)
+  }
+  function moverResize(e){
+    const d=resizeDrag.current;if(!d||d.pointer!==e.pointerId)return
+    e.preventDefault();e.stopPropagation()
+    const f=1+((e.clientX-d.x)*d.w+(e.clientY-d.y)*d.h)/(d.w*d.w+d.h*d.h)
+    const max=Math.min(1000/d.c.width,480/d.c.height)
+    d.fator=Math.min(max,Math.max(Math.min(max,Math.max(8/d.c.width,8/d.c.height)),f))
+    if(codigoProtegido(d.img.nome)){
+      // Códigos: somente multiplicação inteira, ou redução inteira sem perda de módulos.
+      const candidatos=[1]
+      for(let n=2;n<=Math.floor(max);n++)candidatos.push(n)
+      for(let n=2;n<=8;n++)if(d.c.width%n===0&&d.c.height%n===0)candidatos.push(1/n)
+      d.fator=candidatos.reduce((a,b)=>Math.abs(a-d.fator)<=Math.abs(b-d.fator)?a:b)
+    }
+    const c=document.createElement('canvas')
+    c.width=Math.max(1,Math.round(d.c.width*d.fator));c.height=Math.max(1,Math.round(d.c.height*d.fator))
+    const ctx=c.getContext('2d');ctx.imageSmoothingEnabled=false;ctx.drawImage(d.c,0,0,c.width,c.height)
+    setResizeVisual({id:d.id,url:c.toDataURL()})
+  }
+  function finalizarResize(e,cancelar=false){
+    const d=resizeDrag.current;if(!d||d.pointer!==e.pointerId)return
+    e.stopPropagation();resizeDrag.current=null;setResizeVisual(null)
+    if(cancelar||Math.abs(d.fator-1)<.005)return
+    try{
+      const c=document.createElement('canvas');c.width=Math.max(1,Math.round(d.c.width*d.fator));c.height=Math.max(1,Math.round(d.c.height*d.fator))
+      const ctx=c.getContext('2d');ctx.imageSmoothingEnabled=false;ctx.drawImage(d.c,0,0,c.width,c.height)
+      if(codigoProtegido(d.img.nome)&&d.fator<1){
+        const teste=document.createElement('canvas');teste.width=d.c.width;teste.height=d.c.height
+        const t=teste.getContext('2d');t.imageSmoothingEnabled=false;t.drawImage(c,0,0,teste.width,teste.height)
+        const antes=d.c.getContext('2d').getImageData(0,0,teste.width,teste.height).data
+        const depois=t.getImageData(0,0,teste.width,teste.height).data
+        for(let i=0;i<antes.length;i+=4)if((antes[i]<128)!==(depois[i]<128))throw Error('Redução não permitida: pode comprometer a leitura do código.')
+      }
+      const base64=arrayBufferToBase64(encodeIndustrialBmp(c)),url=c.toDataURL()
+      let editable=d.img.editableImage
+      if(editable?.version===1){
+        const f=d.fator,esc=o=>({...o,x:(o.x||0)*f,y:(o.y||0)*f,sx:(o.sx||1)*f,sy:(o.sy||1)*f})
+        editable={...editable,object:esc(editable.object||{}),texts:(editable.texts||[]).map(esc),w:Math.round((editable.w||d.c.width)*f)}
+      }
+      if(d.id==='imagem'){setImagemBase64(base64);setPreview(url);setImagemEditavel(editable)}
+      else setExtras(a=>a.map(i=>i.id===d.id?{...i,base64,preview:url,editableImage:editable}:i))
+      setRetorno('Tamanho ajustado: '+c.width+' × '+c.height+' px')
+    }catch(error){setRetorno('ERRO: '+error.message)}
+  }
+  const previaResize=img=>resizeVisual?.id===img.id?resizeVisual.url:img.preview
 
   function arrasteDaPeca(peca) {
     function finalizar(event, cancelar=false) {
@@ -190,7 +292,7 @@ function App() {
        if(!d.movendo){if(d.el.tagName!=='TEXTAREA')toquePeca(peca);return}
        ultimoToque.current=null
       const x=event.clientX-d.offset+d.largura/2
-      const outras=[...d.el.parentElement.querySelectorAll('[data-peca]')].filter(el=>el!==d.el && el.getBoundingClientRect().width>0 && (el.tagName!=='TEXTAREA'||el.value))
+      const outras=[...(d.el.closest('.ct-conteudo-composto, .ct-composicao')||d.el.parentElement).querySelectorAll('[data-peca]')].filter(el=>el!==d.el && el.getBoundingClientRect().width>0 && (el.tagName!=='TEXTAREA'||el.value))
         .sort((a,b)=>a.getBoundingClientRect().left-b.getBoundingClientRect().left)
       if(!outras.length)return
       const seguinte=outras.find(el=>{const r=el.getBoundingClientRect();return x<r.left+r.width/2})
@@ -263,35 +365,54 @@ function App() {
     setOrdem(a=>{const b=[...a];b.splice(b.indexOf(ativo)+1,0,id);return b})
   }
   function novoCampo(){
-    if(!pecasVisiveis.length && !textoLivre(blocoAtivo)){
-      flushSync(()=>{setCampoInicial(true);setBlocoAtivo('texto');setImagemSelecionada(false)});document.getElementById('conteudo')?.focus()
-    }else inserirTextoAntes(null)
-  }
-  function ajustarEspaco(delta){
-    if(!ativo || !pecasVisiveis.length)return
-    if(pecasVisiveis.includes(ativo)) {
-      if(delta<=0)return
-      const novo='livre-'+crypto.randomUUID()
-      setTextosLivres(t=>({...t,[novo]:''}))
-      setOrdem(o=>{const a=[...o];a.splice(a.indexOf(ativo)+1,0,novo);return a})
-      setFormatacao(f=>({...f,[novo]:{ctEspaco:delta}}))
-      setBlocoAtivo(novo);setImagemSelecionada(false)
-      cursorIcone.current={id:novo,a:0,b:0}
-      return
-    }
-    setFormatacao(f=>({...f,[ativo]:{...f[ativo],ctEspaco:Math.max(0,(f[ativo]?.ctEspaco||0)+delta)}}))
+    if(!imagemSelecionada && textoLivre(blocoAtivo) && !valorPeca(blocoAtivo)) return
+    inserirTextoAntes(null)
   }
   const espacoPeca=id=>({marginLeft:formatacao[id]?.ctEspaco||0})
+  const larguraEspacador=id=>!pecasVisiveis.includes(id) ? Math.max(0,Number(formatacao[id]?.ctEspaco)||0) : 0
+  function ajustarEspaco(delta){
+    if(!ativo || !pecasVisiveis.length)return
+    let alvo=ativo
+    if(pecasVisiveis.includes(ativo)){
+      // O espaço anterior desloca o objeto selecionado, sem alterar o seu conteúdo.
+      const pos=ordem.indexOf(ativo)
+      const anterior=ordem.slice(0,pos).reverse()
+      const posterior=ordem.slice(pos+1)
+      const procurar=ids=>{
+        for(const id of ids){
+          if(pecasVisiveis.includes(id))break
+          if(larguraEspacador(id)>0)return id
+        }
+        return null
+      }
+      alvo=procurar(anterior) || (Number(formatacao[ativo]?.ctEspaco)>0?ativo:null)
+      // Compatibilidade com os espaços criados depois do objeto na revisão anterior.
+      if(!alvo && delta<0)alvo=procurar(posterior)
+      if(!alvo){
+        if(delta<=0)return
+        const novo='livre-'+crypto.randomUUID()
+        setTextosLivres(t=>({...t,[novo]:''}))
+        setOrdem(o=>{const a=[...o];a.splice(a.indexOf(ativo),0,novo);return a})
+        setFormatacao(f=>({...f,[novo]:{ctEspaco:delta}}))
+        return
+      }
+    }
+    setFormatacao(f=>({...f,[alvo]:{...f[alvo],ctEspaco:Math.max(0,(Number(f[alvo]?.ctEspaco)||0)+delta)}}))
+  }
+  const renderEspacador=(id,ordemVisual)=> larguraEspacador(id)>0 && <span key={'espaco-'+id} role="button" tabIndex={0} aria-label="Selecionar espaço" aria-pressed={ativo===id} onPointerDown={e=>{e.stopPropagation();setBlocoAtivo(id);setImagemSelecionada(false)}} onClick={()=>{setBlocoAtivo(id);setImagemSelecionada(false)}} onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();setBlocoAtivo(id);setImagemSelecionada(false)}}} style={{order:ordemVisual,flex:'0 0 auto',width:larguraEspacador(id)*escalaVisual,minWidth:larguraEspacador(id)*escalaVisual,height:32,cursor:'pointer',pointerEvents:'auto',boxSizing:'border-box',padding:0,margin:0,outline:ativo===id?'2px solid #1039d8':undefined,background:ativo===id?'rgba(16,57,216,.08)':undefined}}/>
   const selecionada = imagens.find(i=>i.id===imagemSelecionada)
-  useEffect(() => { setImagemSelecionada(false) }, [preview])
+  useEffect(() => { setImagemSelecionada(id=>id && imagens.some(i=>i.id===id)?id:false) }, [preview,extras])
 
   function removerSelecao() {
     if (enviando) return
+    if (larguraEspacador(ativo)>0) {
+      setFormatacao(f=>({...f,[ativo]:{...f[ativo],ctEspaco:0}}));return
+    }
     if (selecionada) {
       if (selecionada.id === 'imagem') {
         const primeira = extras[0]
         setPreview(primeira?.preview || '')
-        setImagemBase64(primeira?.base64 || '')
+        setImagemBase64(primeira?.base64 || '');setImagemEditavel(primeira?.editableImage||null)
         setImagemNome(primeira?.nome || '')
         setOrigemEfeito(null); setCodigoDaPrevia('')
         if (primeira) { setExtras(extras.slice(1)); setOrdem(o=>o.filter(id=>id!=='imagem').map(id=>id===primeira.id?'imagem':id)) }
@@ -429,6 +550,7 @@ function App() {
     if (modo === 'image' || imagemBase64) {
       if (origemEfeito) trabalho.origemEfeito = origemEfeito
       trabalho.imagemBase64 = imagemBase64
+      if(imagemEditavel) trabalho.imagemEditavel=imagemEditavel
       trabalho.imagemNome = imagemNome || `${nome}.bmp`
     }
     return trabalho
@@ -450,12 +572,11 @@ function App() {
     setRetorno('Novo trabalho.')
   }
 
-  function salvarTrabalho() {
+  async function salvarTrabalho() {
     try {
       const nome = validarTrabalhoParaSalvar()
       const trabalho = montarTrabalho(nome)
-      const lista = trabalhos.filter(t => t.nome.toLowerCase() !== nome.toLowerCase())
-      persistirTrabalhos([...lista, trabalho])
+      await persistirTrabalhos(lista => [...lista.filter(t => t.nome.toLowerCase() !== nome.toLowerCase()), trabalho])
       setTrabalhoSelecionado(nome)
       setRetorno(`✓ Trabalho salvo: ${nome}.ct120.json`)
     } catch (error) {
@@ -482,10 +603,11 @@ function App() {
     if (tipo === 'image') {
       const b64 = trabalho.imagemBase64 || ''
       setImagemBase64(b64)
+      setImagemEditavel(trabalho.imagemEditavel||null)
       setImagemNome(trabalho.imagemNome || `${trabalho.nome || 'Trabalho'}.bmp`)
       setPreview(b64 ? `data:image/bmp;base64,${b64}` : '')
     } else {
-      setImagemBase64('')
+      setImagemBase64('');setImagemEditavel(null)
       setImagemNome('')
       setPreview('')
     }
@@ -504,22 +626,26 @@ function App() {
     }
   }
 
-  function excluirTrabalho() {
+  async function excluirTrabalho() {
     if (!trabalhoSelecionado) {
       setRetorno('ERRO: Selecione um trabalho.')
       return
     }
     if (!window.confirm(`Excluir o trabalho "${trabalhoSelecionado}"?`)) return
-    persistirTrabalhos(trabalhos.filter(t => t.nome !== trabalhoSelecionado))
-    setRetorno(`Trabalho excluído: ${trabalhoSelecionado}`)
-    setTrabalhoSelecionado('')
+    try {
+      await persistirTrabalhos(lista => lista.filter(t => t.nome !== trabalhoSelecionado))
+      setRetorno(`Trabalho excluído: ${trabalhoSelecionado}`)
+      setTrabalhoSelecionado('')
+    } catch (error) {
+      setRetorno(`ERRO: ${error.message}`)
+    }
   }
 
   function importarTrabalho(event) {
     const file = event.target.files?.[0]
     if (!file) return
     const reader = new FileReader()
-    reader.onload = () => {
+    reader.onload = async () => {
       try {
         const trabalho = JSON.parse(String(reader.result))
         if (trabalho.formato !== 'Lucenaart CT120 Manager') {
@@ -527,8 +653,7 @@ function App() {
         }
         const nome = trabalho.nome || file.name.replace(/\.ct120\.json$/i, '').replace(/\.json$/i, '')
         trabalho.nome = nome
-        const lista = trabalhos.filter(t => t.nome.toLowerCase() !== nome.toLowerCase())
-        persistirTrabalhos([...lista, trabalho])
+        await persistirTrabalhos(lista => [...lista.filter(t => t.nome.toLowerCase() !== nome.toLowerCase()), trabalho])
         aplicarTrabalho(trabalho)
         setRetorno(`✓ Trabalho importado: ${nome}.ct120.json`)
       } catch (error) {
@@ -986,6 +1111,9 @@ function App() {
   async function montarBmpComposicao(pecas) {
     const blocos = []
     for (const p of pecas) {
+      if (p.espacador) {
+        blocos.push({canvas:null,w:0,h:1});continue
+      }
       if (p.imagem) {
         const img = new Image()
         await new Promise((resolve, reject) => {
@@ -1036,14 +1164,14 @@ function App() {
       }
     }
     const gap = 4
-    const w = blocos.reduce((n,b,i)=>n+b.w+(formatacao[pecas[i].id]?.ctEspaco||0),0) + gap * (blocos.length-1)
+    const w = blocos.reduce((n,b,i)=>n+b.w+(formatacao[pecas[i].id]?.ctEspaco||0),0) + gap * Math.max(0,pecas.filter(p=>!p.espacador).length-1)
     const h = Math.max(...blocos.map(b=>b.h))
     if (w > 1000 || h > 480) throw new Error(`Composição ${w} × ${h} px excede o limite de teste 1000 × 480. Reduza os objetos.`)
     const c = document.createElement('canvas'); c.width=w; c.height=h
     const ctx=c.getContext('2d'); ctx.fillStyle='white'; ctx.fillRect(0,0,w,h)
     ctx.imageSmoothingEnabled=false
-    let x=0
-    for(const [i,b] of blocos.entries()){x+=formatacao[pecas[i].id]?.ctEspaco||0;ctx.drawImage(b.canvas,x,Math.floor((h-b.h)/2));x+=b.w+gap}
+    let x=0, desenhados=0
+    for(const [i,b] of blocos.entries()){x+=formatacao[pecas[i].id]?.ctEspaco||0;if(b.canvas){if(desenhados++)x+=gap;ctx.drawImage(b.canvas,x,Math.floor((h-b.h)/2));x+=b.w}}
     return arrayBufferToBase64(encodeIndustrialBmp(c))
   }
 
@@ -1061,9 +1189,9 @@ function App() {
       const pecas = [...new Set([...ordem, 'texto', 'imagem', 'adicional', ...Object.keys(textosLivres), ...extras.map(i=>i.id)])].map(id => {
         const imagem = id === 'imagem' ? (imagemBase64 ? {nome:imagemNome,base64:imagemBase64} : null) : extras.find(i=>i.id===id)
         const valor = id==='texto' ? texto : id==='adicional' ? textoAdicional : textosLivres[id]
-        return {id,imagem,valor}
-      }).filter(p=>p.imagem || p.valor?.trim())
-      if (!pecas.length) throw new Error('Digite ou insira o conteúdo do trabalho.')
+        return {id,imagem,valor,espacador:!imagem&&!valor?.trim()&&Number(formatacao[id]?.ctEspaco)>0}
+      }).filter(p=>p.imagem || p.valor?.trim() || p.espacador)
+      if (!pecas.some(p=>!p.espacador)) throw new Error('Digite ou insira o conteúdo do trabalho.')
       const temVariavel = pecas.some(p=>p.valor?.includes('${')) || (modo==='variable' && pecas.some(p=>p.valor))
       const composicao = pecas.length > 1 || pecas.some(p=>!p.imagem && p.id!=='texto') || pecas.some(p=>formatacao[p.id]?.ctEspaco || (!p.imagem && Object.keys(formatacao[p.id] || {}).length))
       if (composicao && temVariavel) throw new Error('Composição com variáveis dinâmicas ainda não validada no CT120.')
@@ -1144,7 +1272,7 @@ function App() {
       const dataUrl = String(reader.result)
       const comma = dataUrl.indexOf(',')
       const b64 = comma >= 0 ? dataUrl.slice(comma + 1) : dataUrl
-      setImagemBase64(b64)
+      setImagemBase64(b64);setImagemEditavel(null)
       setImagemNome(file.name)
       setPreview(dataUrl)
       setRetorno(`Imagem carregada: ${file.name}`)
@@ -1193,7 +1321,7 @@ function App() {
     validarBmpBase64(base64)
     setModo('image')
     setImagemNome(nome)
-    setImagemBase64(base64)
+    setImagemBase64(base64);setImagemEditavel(null)
     setPreview(`data:image/bmp;base64,${base64}`)
     setCodigoDaPrevia(codigo)
     setProgresso(0)
@@ -1208,7 +1336,7 @@ function App() {
     setOrigemEfeito(null)
     setCodigoDaPrevia('')
     setImagemNome('')
-    setImagemBase64('')
+    setImagemBase64('');setImagemEditavel(null)
     setPreview('')
     setProgresso(0)
   }
@@ -1290,7 +1418,7 @@ function App() {
     }
 
     try {
-      acrescentarBitmap(codigoCopiado.canvas, codigoCopiado.nome)
+      inserirBitmapIcone(codigoCopiado.canvas, codigoCopiado.nome)
       setCodigoCopiado(null)
     } catch (erro) {
       setRetorno(erro.message)
@@ -1398,7 +1526,7 @@ function App() {
     setCodigoDaPrevia('')
     setTexto('')
     setImagemNome('')
-    setImagemBase64('')
+    setImagemBase64('');setImagemEditavel(null)
     setPreview('')
     setRetorno('')
     setProgresso(0)
@@ -1411,21 +1539,21 @@ function App() {
     for(let y=0;y<h;y++)for(let x=0;x<w;x++)if(d[(y*w+x)*4]>127)b[62+(h-1-y)*stride+(x>>3)]|=128>>(x%8);
     return b
   }
-  function bitmapIndustrial(c,nome,painelDestino='area') {
+  function bitmapIndustrial(c,nome,painelDestino='area',editableImage=null) {
     let raw='';for(const byte of encodeIndustrialBmp(c))raw+=String.fromCharCode(byte);
     const base64=btoa(raw), url=c.toDataURL(), id=editarId.current; editarId.current=null;
     if (!id && textoLivre(blocoAtivo) && !valorPeca(blocoAtivo)) {
       const alvo=blocoAtivo, novo=imagemBase64?'imagem-'+crypto.randomUUID():'imagem'
-      if(imagemBase64)setExtras(a=>[...a,{id:novo,nome,base64,preview:url}])
-      else {mostrarBmpCatalogo(nome,base64);setPreview(url)}
+      if(imagemBase64)setExtras(a=>[...a,{id:novo,nome,base64,preview:url,editableImage}])
+      else {mostrarBmpCatalogo(nome,base64);setImagemEditavel(editableImage);setPreview(url)}
       setOrdem(o=>o.filter(k=>k!==novo).map(k=>k===alvo?novo:k))
       setFormatacao(f=>{const a={...f,[novo]:{ctEspaco:f[alvo]?.ctEspaco||0}};delete a[alvo];return a})
       setTextosLivres(t=>{const a={...t};delete a[alvo];return a})
       setImagemSelecionada(novo);cursorIcone.current=null
     }
-    else if (id && id!=='imagem') { setExtras(a=>a.map(i=>i.id===id?{...i,nome,base64,preview:url}:i)); }
-    else if (imagemBase64 && !id) { const novo='imagem-'+crypto.randomUUID(); setExtras(a=>[...a,{id:novo,nome,base64,preview:url}]); setOrdem(o=>[...o,novo]); }
-    else { mostrarBmpCatalogo(nome,base64);setPreview(url); }
+    else if (id && id!=='imagem') { setExtras(a=>a.map(i=>i.id===id?{...i,nome,base64,preview:url,editableImage}:i)); }
+    else if (imagemBase64 && !id) { const novo='imagem-'+crypto.randomUUID(); setExtras(a=>[...a,{id:novo,nome,base64,preview:url,editableImage}]); setOrdem(o=>[...o,novo]); }
+    else { mostrarBmpCatalogo(nome,base64);setImagemEditavel(editableImage);setPreview(url); }
     setPainel(painelDestino);
   }
   const effectCanvas = useRef(null)
@@ -1530,9 +1658,10 @@ function App() {
           <h2>ÁREA DE TRABALHO</h2>
           <div className="work-preview ct-composicao ct-area-fixa" style={{'--ct-escala': escalaVisual}}>
             {texto && <span {...arrasteDaPeca('texto')} className={ativo==='texto'?'ct-peca-ativa':''} style={{ ...formatacao.texto,...espacoPeca('texto'), touchAction:'pan-y', order: ordem.indexOf('texto'), flex: '0 0 auto', whiteSpace: 'pre' }}>{previaTexto(texto,formatacao.texto)}</span>}
-            {imagens.map(i=><img key={i.id} {...arrasteDaPeca(i.id)} tabIndex={0} className={imagemSelecionada===i.id?'ct-imagem-selecionada':'ct-imagem-selecionavel'} onFocus={()=>setImagemSelecionada(i.id)} src={i.preview} alt={i.nome} style={{...espacoPeca(i.id),order:ordem.indexOf(i.id),touchAction:'pan-y',flexShrink:0,objectFit:'contain'}}/>)}
-            {preview && textoAdicional && <span {...arrasteDaPeca('adicional')} style={{ ...formatacao.adicional,touchAction:'pan-y',order: ordem.indexOf('adicional'), flexShrink: 0, whiteSpace: 'pre'}}>{previaTexto(textoAdicional,formatacao.adicional)}</span>}
+            {imagens.map(i=><img key={i.id} {...arrasteDaPeca(i.id)} tabIndex={0} className={imagemSelecionada===i.id?'ct-imagem-selecionada':'ct-imagem-selecionavel'} onFocus={()=>setImagemSelecionada(i.id)} src={previaResize(i)} alt={i.nome} style={{...espacoPeca(i.id),order:ordem.indexOf(i.id),touchAction:'pan-y',flexShrink:0,objectFit:'contain'}}/>)}
+            {preview && textoAdicional && <span {...arrasteDaPeca('adicional')} style={{ ...formatacao.adicional,...espacoPeca('adicional'),touchAction:'pan-y',order: ordem.indexOf('adicional'), flexShrink: 0, whiteSpace: 'pre'}}>{previaTexto(textoAdicional,formatacao.adicional)}</span>}
             {ordem.filter(textoLivre).map(id=>textosLivres[id] && <span key={id} {...arrasteDaPeca(id)} className={ativo===id?'ct-peca-ativa':''} style={{...formatacao[id],...espacoPeca(id),order:ordem.indexOf(id),whiteSpace:'pre',flexShrink:0,touchAction:'pan-y'}}>{previaTexto(textosLivres[id],formatacao[id])}</span>)}
+            {ordem.map(id=>renderEspacador(id,ordem.indexOf(id)))}
             {!pecasVisiveis.length && <button type="button" className="ct-plus-vazio" onClick={toqueMais} disabled={enviando} style={{margin:"auto",userSelect:"none",WebkitUserSelect:"none",touchAction:"manipulation",pointerEvents:"auto",cursor:"pointer"}}>+</button>}
           </div>
 
@@ -1544,13 +1673,20 @@ function App() {
               <label htmlFor="conteudo">Conteúdo</label>
               <div className={"ct-conteudo-fixo" + (temComposicaoVisual ? " ct-conteudo-composto" : "")} style={temComposicaoVisual ? {'--ct-escala': escalaVisual, display:'flex', alignItems:'center', gap:4, overflowX:'auto',
                 background:'white', border:'1px solid #1039d8', borderRadius:6, padding:6, maxWidth:'100%'} : undefined}>
-                {ordem.filter(id=>pecasVisiveis.includes(id)||id===blocoAtivo&&(textoLivre(id)||id==='texto'&&campoInicial)).map(id=>{
+                {ordem.filter(id=>pecasVisiveis.includes(id)).map(id=>{
                   const img=imagens.find(i=>i.id===id)
-                  if(img)return <img key={id} {...arrasteDaPeca(id)} tabIndex={0} className={ativo===id?'ct-imagem-selecionada':'ct-imagem-selecionavel'} src={img.preview} alt={img.nome} style={{...espacoPeca(id),order:ordem.indexOf(id)*2,touchAction:'pan-y'}}/>
+                  if(img){
+                    const selecionado=ativo===id
+                    return <span key={id} style={{position:'relative',display:'inline-flex',flex:'0 0 auto',alignSelf:'center',...espacoPeca(id),order:ordem.indexOf(id)*2}}>
+                      <img {...arrasteDaPeca(id)} tabIndex={0} className={selecionado?'ct-imagem-selecionada':'ct-imagem-selecionavel'} src={previaResize(img)} alt={img.nome} style={{touchAction:'pan-y'}}/>
+                      {selecionado&&<button type="button" aria-label="Redimensionar proporcionalmente" title="Arraste para aumentar ou diminuir" onPointerDown={e=>iniciarResize(e,img)} onPointerMove={moverResize} onPointerUp={finalizarResize} onPointerCancel={e=>finalizarResize(e,true)} onLostPointerCapture={e=>finalizarResize(e,true)} onClick={e=>e.stopPropagation()} style={{position:'absolute',right:0,bottom:0,width:18,height:18,padding:0,margin:0,border:'1px solid white',borderRadius:3,background:'#1039d8',color:'white',fontSize:12,lineHeight:'16px',touchAction:'none',cursor:'nwse-resize',zIndex:2}}>↘</button>}
+                    </span>
+                  }
                   const v=valorPeca(id)
                   return <textarea key={id} id={id==='texto'?'conteudo':id} {...arrasteDaPeca(id)} aria-label={id==='adicional'?'Texto adicional':'Texto'} className={ativo===id?'ct-peca-ativa':''} value={v} onFocus={()=>{setBlocoAtivo(id);setImagemSelecionada(false)}} onBlur={()=>{if(id==='texto'&&!v)setCampoInicial(false)}} onSelect={e=>guardarCursor(id,e)} onClick={e=>{guardarCursor(id,e);if(v)toquePeca(id)}} onChange={e=>{const v=e.target.value;if(id==='texto')setTexto(v);else if(id==='adicional')setTextoAdicional(v);else setTextosLivres(t=>({...t,[id]:v}))}} disabled={enviando} rows={Math.max(1,v.split('\n').length)} wrap="off" style={{...formatacao[id],...espacoPeca(id),order:ordem.indexOf(id)*2,width:!v&&textoLivre(id)?2:larguraCampo(v,4),minWidth:!v&&textoLivre(id)?0:undefined,flex:'0 0 auto',whiteSpace:'pre',touchAction:'pan-y',cursor:v?'pointer':'text'}}/>
                 })}
-                {pecasVisiveis.length > 0 && <span aria-hidden="true" className="ct-cursor-insercao" style={{order:ordem.includes(ativo)?ordem.indexOf(ativo)*2+1:ordem.length*2,flex:'0 0 2px',height:32,background:'#1039d8',pointerEvents:'none',alignSelf:'center',animation:'ctCursorPisca 1s step-end infinite'}} />}
+                {ordem.map(id=>renderEspacador(id,ordem.indexOf(id)*2))}
+                {(pecasVisiveis.length > 0 || textoLivre(blocoAtivo)) && <span aria-hidden="true" className="ct-cursor-insercao" style={{order:ordem.includes(ativo)?ordem.indexOf(ativo)*2+1:ordem.length*2,marginLeft:0,flex:'0 0 2px',height:32,background:'#1039d8',pointerEvents:'none',alignSelf:'center',animation:'ctCursorPisca 1s step-end infinite'}} />}
                 <style>{`@keyframes ctCursorPisca{0%,100%{opacity:1}50%{opacity:0}}`}</style>
                 {!pecasVisiveis.length && !campoInicial && !textoLivre(blocoAtivo) && <button type="button" className="ct-plus-vazio" onClick={toqueMais} disabled={enviando} style={{margin:"auto",userSelect:"none",WebkitUserSelect:"none",touchAction:"manipulation",pointerEvents:"auto",cursor:"pointer"}}>+</button>}
 
@@ -1564,7 +1700,7 @@ function App() {
                   if(origemEfeito && (!selecionada || selecionada.id==='imagem')) {
                     setTexto(origemEfeito.texto);setFonteEfeito(origemEfeito.fonteEfeito);setBoldE(origemEfeito.boldE);setItalicE(origemEfeito.italicE);setSizeE(origemEfeito.sizeE);setStrokeE(origemEfeito.strokeE);setMarginE(origemEfeito.marginE);
                   }
-                  editarId.current=selecionada?.id||null;setPreviaUniversal(selecionada?.preview||null);setUniversalTab('image');setUniversalTool('Tamanho da letra');setEfeito('');
+                  editarId.current=selecionada?.id||null;setPreviaUniversal(selecionada?.preview||null);setProjetoUniversal(selecionada?.editableImage||null);setUniversalTab('image');setUniversalTool('Tamanho da letra');setEfeito('');
                 }}>EDITOR UNIVERSAL</button>
               </div>}
               <div className="edit-actions ct-grid-quatro"><button className="btn" onClick={async()=>{try{await navigator.clipboard.writeText(valorPeca(blocoAtivo))}catch{setRetorno('Não foi possível copiar.')}}}>Copiar</button><button className="btn" disabled={enviando} onClick={colarNaArea}>Colar</button><button className="btn" disabled={enviando} onClick={()=>ajustarEspaco(-4)}>− Espaço</button><button className="btn" disabled={enviando} onClick={()=>ajustarEspaco(4)}>+ Espaço</button><button className="btn ct-remover" disabled={enviando} style={{gridColumn:"span 2"}} onClick={removerSelecao}>Remover</button><button className="btn" style={{gridColumn:"span 2"}} onClick={()=>setPainel('area')}>Voltar</button></div>
@@ -1582,7 +1718,7 @@ function App() {
           {enviando && <button className="btn stop" onClick={pararEnvio}>Parar envio</button>}
           <div className="progress-label">{enviando ? "ENVIANDO" : "AGUARDANDO ENVIO"} • {progresso}%</div><progress max="100" value={progresso} />
         </section>
-        <nav className="nav-grid">{[['texto','texto','TEXTO'],['variaveis','variaveis','VARIÁVEIS'],['codigos','codigos','CÓDIGOS'],['imagens','imagens','IMAGENS'],['icones','grid','ÍCONES'],['area','grid','ÁREA'],['trabalhos','folder','TRABALHOS'],['novo','novo','NOVO'],['mais','grid','MAIS'],['bluetooth','printer','DATADOR']].map(([id,icone,nome]) => <button key={id} className={'btn '+(painel===id?'selected':'')} disabled={enviando} onClick={()=>{if(id==='novo'){novoTrabalho();setPainel('texto');return}editarId.current=null;if(id==='imagens'){setPreviaUniversal(null);setEfeito('');setUniversalTab('image');return}if(id==='texto'||id==='variaveis'){flushSync(()=>setPainel('area'));if(id==='texto')abrirTextoNativo();else abrirNovaVariavel();return}setPainel(id)}}><Icon name={icone}/>{nome}</button>)}</nav>
+        <nav className="nav-grid">{[['texto','texto','TEXTO'],['variaveis','variaveis','VARIÁVEIS'],['codigos','codigos','CÓDIGOS'],['imagens','imagens','IMAGENS'],['icones','grid','ÍCONES'],['area','grid','ÁREA'],['trabalhos','folder','TRABALHOS'],['novo','novo','NOVO'],['mais','grid','MAIS'],['bluetooth','printer','DATADOR']].map(([id,icone,nome]) => <button key={id} className={'btn '+(painel===id?'selected':'')} disabled={enviando} onClick={()=>{if(id==='novo'){novoTrabalho();setPainel('texto');return}editarId.current=null;if(id==='imagens'){setPreviaUniversal(null);setProjetoUniversal(null);setEfeito('');setUniversalTab('image');return}if(id==='texto'||id==='variaveis'){flushSync(()=>setPainel('area'));if(id==='texto')abrirTextoNativo();else abrirNovaVariavel();return}setPainel(id)}}><Icon name={icone}/>{nome}</button>)}</nav>
         {painel==='codigos' && <section className="content-section" style={{position:'fixed',inset:0,zIndex:9999,background:'white',overflowY:'auto',boxSizing:'border-box',padding:'max(64px, calc(env(safe-area-inset-top, 0px) + 12px)) 12px calc(env(safe-area-inset-bottom, 0px) + 12px)',paddingTop:'max(64px, calc(env(safe-area-inset-top, 0px) + 12px))'}}><h2 style={{color:'#1035cf',margin:'0 0 10px'}}>EDITOR DE CÓDIGOS PRO</h2>
           <div className="edit-actions">
             <button className="btn" onClick={()=>setAbaCodigo('gerar')}>Gerar</button>
@@ -1603,7 +1739,7 @@ function App() {
             <button className="btn" onClick={()=>setAbaCodigo('salvos')}>Vínculos salvos</button>
           </div>
           <button className="btn btn-full" disabled={enviando||lendoCodigo} onClick={()=>setAbaCodigo('lc2d')}>LEITOR LUCENA CODE — LC2D</button>
-          {abaCodigo==='lc2d' ? <LeitorLC2D onBack={()=>setAbaCodigo('vincular')}/> : abaCodigo==='gerar' ? <GeradorCodigos onUse={acrescentarBitmap} disabled={enviando} onBack={()=>setPainel('area')}
+          {abaCodigo==='lc2d' ? <LeitorLC2D onBack={()=>setAbaCodigo('vincular')}/> : abaCodigo==='gerar' ? <GeradorCodigos onUse={inserirBitmapIcone} disabled={enviando} onBack={()=>setPainel('area')}
             onCopy={(canvas,nome)=>{
               const copia=document.createElement('canvas')
               copia.width=canvas.width;copia.height=canvas.height
@@ -1638,7 +1774,7 @@ function App() {
             <footer className="ct-credit">Desenvolvido por Cássio Lucena • CEO Lucenaart</footer>
           </div></div>}
           <div style={{display:'grid',gridTemplateColumns:'repeat(3,minmax(0,1fr))',gap:6,padding:'8px 0'}}>
-            <button className="btn" disabled={enviando} onClick={()=>{setPreviaUniversal(null);setUniversalTab('image');setEfeito('')}}>EDITOR UNIVERSAL PRO</button>
+            <button className="btn" disabled={enviando} onClick={()=>{setPreviaUniversal(null);setProjetoUniversal(null);setUniversalTab('image');setEfeito('')}}>EDITOR UNIVERSAL PRO</button>
           </div>
         </section>}
 
@@ -1751,7 +1887,7 @@ function App() {
         <div style={{display:'grid',gridTemplateColumns:'3fr 1fr',gap:5,marginTop:5}}><button className="btn" disabled={!edicaoTexto.valor.trim()} onClick={aplicarEdicaoTexto}>{edicaoTexto.variavel?'APLICAR VARIÁVEIS':'APLICAR TEXTO NORMAL'}</button><button className="btn" onClick={()=>setEdicaoTexto(null)}>VOLTAR</button></div>
         <footer className="ct-credit">Desenvolvido por Cássio Lucena • CEO Lucenaart</footer>
       </div></div>}
-      {universalTab && <EditorUniversalPRO preview={previaUniversal} onClose={()=>{editarId.current=null;setPreviaUniversal(null);setUniversalTab(null);setEfeito('')}} onBitmap={(c,n)=>{bitmapIndustrial(c,n);setPreviaUniversal(null);setUniversalTab(null);setEfeito('')}}/>}
+      {universalTab && <EditorUniversalPRO preview={previaUniversal} editableImage={projetoUniversal} onClose={()=>{editarId.current=null;setPreviaUniversal(null);setProjetoUniversal(null);setUniversalTab(null);setEfeito('')}} onBitmap={(c,n,p)=>{bitmapIndustrial(c,n,'area',p);setPreviaUniversal(null);setProjetoUniversal(null);setUniversalTab(null);setEfeito('')}}/>}
       {editorAberto && <DadosVariaveisPRO/>}
     </div>
   )
