@@ -101,6 +101,58 @@ async function armazenarTrabalhos(transformar) {
   }
 }
 
+// Medição da transmissão, sempre baseada no ACK do CT120.
+function criarMedicaoEnvio(dataType, data, total, mtu) {
+  const imagem = dataType === 'image'
+  const dadosUteis = imagem
+    ? Math.max(0, Math.floor(data.length * 3 / 4) - (data.endsWith('==') ? 2 : data.endsWith('=') ? 1 : 0))
+    : data.byteLength
+  return {tipo:imagem?'Imagem / BMP':'Texto / Variáveis', total, mtu, dadosUteis,
+    inicio:null, fim:null, estado:'Aguardando primeiro pacote', bytesEnviados:0,
+    bytesConfirmados:0, pacotesEnviados:0, pacotesConfirmados:0, tentativas:0,
+    repeticoes:0, falhas:0}
+}
+function resumoMedicaoEnvio(m, agora = performance.now()) {
+  if (!m) return null
+  const segundos = m.inicio === null ? 0 : Math.max(0, ( (m.fim ?? agora) - m.inicio ) / 1000)
+  return {segundos, taxa:segundos>0?m.bytesConfirmados/1024/segundos:0,
+    taxaUtil:segundos>0&&m.estado==='Concluído'?m.dadosUteis/1024/segundos:null}
+}
+function MedidorEnvio({medicaoRef}) {
+  const [, atualizar] = useState(0)
+  useEffect(() => {
+    const timer=setInterval(()=>atualizar(n=>n+1),500)
+    return ()=>clearInterval(timer)
+  },[])
+  const m=medicaoRef.current, r=resumoMedicaoEnvio(m)
+  const fmt=n=>n.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})
+  if(!m) return <p>Nenhum envio medido ainda.</p>
+  return <section aria-label="Medidor de envio" style={{padding:12,border:'1px solid #ccd5df',borderRadius:8,background:'#f5f8ff',color:'#172033'}}>
+    <h3 style={{margin:'0 0 6px',color:'#1035cf',fontSize:15}}>MEDIDOR DE ENVIO</h3>
+    <div style={{fontSize:13,fontWeight:700}}>{m.tipo} — {m.estado}</div>
+    <div style={{display:'grid',gridTemplateColumns:'repeat(2,minmax(0,1fr))',gap:8,padding:'12px 0'}}>
+      <div><small>Tempo total</small><div style={{fontSize:24,fontWeight:700,color:'#1035cf'}}>{fmt(r.segundos)} s</div></div>
+      <div><small>Velocidade confirmada</small><div style={{fontSize:24,fontWeight:700,color:'#1035cf'}}>{fmt(r.taxa)} <span style={{fontSize:12}}>KiB/s</span></div></div>
+    </div>
+    <progress max={Math.max(1,m.total)} value={m.pacotesConfirmados} style={{width:'100%'}}/>
+    <div style={{fontSize:13,lineHeight:1.7}}>
+      <div>Velocidade útil: {r.taxaUtil===null?'—':fmt(r.taxaUtil)+' KiB/s'}</div>
+      <div>Dados úteis (arquivo/texto): {m.dadosUteis} B</div>
+      <div>Dados enviados (JSON): {m.bytesEnviados} B</div>
+      <div>Dados confirmados (ACK): {m.bytesConfirmados} B</div>
+      <div>Pacotes enviados: {m.pacotesEnviados} / {m.total}</div>
+      <div>Pacotes confirmados: {m.pacotesConfirmados} / {m.total}</div>
+      <div>MTU negociado: {m.mtu===null?'Indisponível':m.mtu+' B'}</div>
+      <div>Modo: {m.turbo?'TURBO':'Compatível'} • Limite JSON: {m.limite} B</div>
+      <div>Intervalo após ACK: {m.intervalo} ms</div>
+      <div>Escrita BLE: {m.semResposta?'Sem resposta ATT + ACK CT120':'Com resposta ATT + ACK CT120'}</div>
+      <div>Tentativas: {m.tentativas} • Reenvios: {m.repeticoes}</div>
+      <div>Falhas: {m.falhas}</div>
+      <small>1 KiB = 1024 bytes • confirmação pelo ACK do CT120</small>
+    </div>
+  </section>
+}
+
 function App() {
   const [qr, setQr] = useState(null)
   function revisarQr(n) {
@@ -127,6 +179,17 @@ function App() {
   const [etapaVariavel, setEtapaVariavel] = useState({ tipo: 'menu' })
   const [enviando, setEnviando] = useState(false)
   const [progresso, setProgresso] = useState(0)
+  const medicaoEnvioRef = useRef(null)
+  const mtuEnvioRef = useRef(null)
+  const [detalhesEnvioAberto,setDetalhesEnvioAberto] = useState(false)
+  const [turboEnvio,setTurboEnvio] = useState(true)
+  function finalizarMedicaoEnvio(estado) {
+    const m = medicaoEnvioRef.current
+    if (m && m.fim === null) {
+      if (estado==='Desconectado') m.falhas++
+      m.fim=performance.now(); m.estado=estado
+    }
+  }
   const [origemEfeito, setOrigemEfeito] = useState(null)
   const [imagemParaEditar, setImagemParaEditar] = useState(null)
   const [imagemNome, setImagemNome] = useState('')
@@ -712,6 +775,9 @@ function App() {
     } catch {
       // Se já estiver desconectado, apenas limpamos o estado local.
     }
+    finalizarMedicaoEnvio('Desconectado')
+    ackResolverRef.current?.reject(new Error('Bluetooth desconectado.'))
+    mtuEnvioRef.current = null
     deviceRef.current = null
     writeRef.current = null
     notifyRef.current = null
@@ -834,7 +900,7 @@ function App() {
           const resolver = ackResolverRef.current
           limparAck()
           if (json.success) {
-            setRetorno(`✓ CT120 CONFIRMOU O RECEBIMENTO — ACK ${json.index}`)
+            if (json.index===1 || json.index%25===0) setRetorno(`✓ CT120 CONFIRMOU O RECEBIMENTO — ACK ${json.index}`)
             resolver.resolve(json)
           } else {
             resolver.reject(new Error(json.errorReason || `ACK ${json.index} recusado`))
@@ -894,6 +960,7 @@ function App() {
   async function conectarCT120(escolhido) {
     if (conectandoCT120.current || enviando || buscaCTRef.current || writeRef.current || releOcupado) return
     conectandoCT120.current = true
+    mtuEnvioRef.current = null
     try {
       setStatus('Inicializando Bluetooth...')
       await BleClient.initialize()
@@ -909,6 +976,11 @@ function App() {
       setStatus(`Encontrado: ${device.name || 'CT120'} — conectando...`)
 
       await BleClient.connect(device.deviceId, () => {
+        deviceRef.current = null
+        finalizarMedicaoEnvio('Desconectado')
+        mtuEnvioRef.current = null
+        // Encerrar a espera pendente no caso de perda do link.
+        ackResolverRef.current?.reject(new Error('Bluetooth desconectado.'))
         writeRef.current = null
         notifyRef.current = null
         limparAck()
@@ -923,15 +995,37 @@ function App() {
         onNotification
       )
 
+      // Descobre se FFF2 aceita escrita sem resposta ATT. O ACK do CT120
+      // continua obrigatório, inclusive nesse modo.
+      let semResposta = false
+      try {
+        const services=await BleClient.getServices(device.deviceId)
+        const ch=services.find(s=>s.uuid.toLowerCase()===SERVICE_UUID)?.characteristics
+          ?.find(c=>c.uuid.toLowerCase()===WRITE_UUID)
+        semResposta=!!ch?.properties?.writeWithoutResponse && typeof BleClient.writeWithoutResponse==='function'
+      } catch { /* Mantém escrita tradicional se a descoberta falhar. */ }
+      if (deviceRef.current!==device) throw new Error('Bluetooth desconectado.')
       writeRef.current = {
-        async writeValue(bytes) {
+        semResposta,
+        async writeValue(bytes, rapido=false) {
           const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
-          await BleClient.write(device.deviceId, SERVICE_UUID, WRITE_UUID, view)
+          if (rapido && semResposta) {
+            await BleClient.writeWithoutResponse(device.deviceId, SERVICE_UUID, WRITE_UUID, view)
+          } else {
+            await BleClient.write(device.deviceId, SERVICE_UUID, WRITE_UUID, view)
+          }
         }
       }
 
       notifyRef.current = true
-
+      // Consulta somente leitura; o plugin iOS retorna o MTU ATT.
+      try {
+        if (typeof BleClient.getMtu==='function') {
+          const mtu=await BleClient.getMtu(device.deviceId)
+          if (Number.isInteger(mtu) && mtu>=23 && writeRef.current) mtuEnvioRef.current=mtu
+        }
+      } catch { /* Web Bluetooth pode não disponibilizar MTU. */ }
+      if (!writeRef.current) throw new Error('Bluetooth desconectado.')
       setStatus(`CT120 CONECTADO: ${device.name || 'CT120'}`)
       setRetorno('Bluetooth BLE nativo pronto.')
     } catch (error) {
@@ -1056,14 +1150,30 @@ function App() {
     setEnviando(true)
     setProgresso(0)
 
-    // O original limita o MTU para estabilidade em mobile.
-    const maxJsonSize = 180
-    const testChunk = data.slice(0, Math.min(data.length, 10))
-    const testPacket = createJsonPacket(dataType, testChunk, 0, 1, '')
-    const testJson = JSON.stringify(testPacket)
-    const metadata = testJson.length - testPacket.data.length
-    const maxRaw = Math.max(1, Math.floor((maxJsonSize - metadata) / (4 / 3)) - 5)
+    // Mesmo limite Turbo do EXE; no iOS respeita o MTU negociado.
+    // No navegador o MTU é desconhecido: 244 é experimental, 180 é compatível.
+    const limite = Math.min(turboEnvio?244:180, mtuEnvioRef.current===null?Infinity:mtuEnvioRef.current-3)
+    const encoder = new TextEncoder()
+    // Reserva checksum, índice e total máximos, incluindo o nome
+    // real do arquivo (UTF-8) e o arredondamento da codificação Base64.
+    let maxRaw=Math.min(data.length, Math.floor(limite*3/4))
+    for (;maxRaw>0;maxRaw--) {
+      const n=Math.ceil(data.length/maxRaw)
+      const amostra=createJsonPacket(dataType,data.slice(0,maxRaw),n-1,n,fileName)
+      amostra.checksum=65535
+      if (encoder.encode(JSON.stringify(amostra)).byteLength<=limite) break
+    }
+    if (maxRaw<=0) {
+      setEnviando(false)
+      throw new Error('MTU insuficiente para o pacote. Reconecte o CT120.')
+    }
     const total = Math.ceil(data.length / maxRaw)
+    const m = criarMedicaoEnvio(dataType,data,total,mtuEnvioRef.current)
+    m.turbo=turboEnvio
+    m.limite=limite
+    m.intervalo=turboEnvio?0:200
+    m.semResposta=turboEnvio && !!writeRef.current.semResposta
+    medicaoEnvioRef.current = m
 
     try {
       for (let packetIndex = 0; packetIndex < total; packetIndex++) {
@@ -1072,21 +1182,38 @@ function App() {
         const offset = packetIndex * maxRaw
         const chunk = data.slice(offset, Math.min(offset + maxRaw, data.length))
         const packet = createJsonPacket(dataType, chunk, packetIndex, total, fileName)
-        const bytes = new TextEncoder().encode(JSON.stringify(packet))
+        const bytes = encoder.encode(JSON.stringify(packet))
+        if (bytes.byteLength>limite) throw new Error('Pacote excede o limite BLE.')
 
         let sucesso = false
         let ultimoErro = null
 
         for (let tentativa = 0; tentativa < 3 && !sucesso; tentativa++) {
+          if (abortRef.current || !writeRef.current) throw new Error(abortRef.current?'Envio interrompido':'Bluetooth desconectado.')
+          if (m.inicio === null) {m.inicio=performance.now();m.estado='Em andamento'}
+          m.tentativas++
+          if (tentativa>0) m.repeticoes++
           try {
             const ackPromise = esperarAck(packetIndex + 1)
-            await writeRef.current.writeValue(bytes)
+            // Evita rejeição não tratada se o ACK falhar antes da escrita terminar.
+            ackPromise.catch(()=>{})
+            await writeRef.current.writeValue(bytes,m.semResposta)
+            if (m.fim===null) {m.bytesEnviados+=bytes.byteLength;m.pacotesEnviados++}
             await ackPromise
+            if (m.fim===null) {
+              m.bytesConfirmados+=bytes.byteLength
+              m.pacotesConfirmados++
+              if (m.pacotesConfirmados===total) finalizarMedicaoEnvio('Concluído')
+            }
             sucesso = true
           } catch (error) {
             ultimoErro = error
+            if (m.fim===null && !abortRef.current) m.falhas++
             limparAck()
-            if (abortRef.current) throw new Error('Envio interrompido')
+            if (abortRef.current || !writeRef.current) throw new Error(abortRef.current?'Envio interrompido':'Bluetooth desconectado.')
+            // Recuo automático de velocidade, sem mudar o formato do pacote em trânsito.
+            m.semResposta=false
+            if (m.turbo) m.intervalo=m.intervalo===0?5:m.intervalo===5?30:200
             if (tentativa < 2) {
               setRetorno(`ACK não recebido. Tentativa ${tentativa + 2}/3...`)
               await sleep(300)
@@ -1098,10 +1225,14 @@ function App() {
 
         if (abortRef.current) throw new Error('Envio interrompido')
         setProgresso(Math.round(((packetIndex + 1) / total) * 100))
-        await sleep(200)
+        if (packetIndex+1<total && m.intervalo>0) await sleep(m.intervalo)
       }
 
+      finalizarMedicaoEnvio('Concluído')
       setRetorno(`✓ ENVIO CONCLUÍDO — ${total} pacote${total === 1 ? '' : 's'}`)
+    } catch(error) {
+      finalizarMedicaoEnvio(abortRef.current?'Interrompido':!writeRef.current?'Desconectado':'Falha no envio')
+      throw error
     } finally {
       limparAck()
       setEnviando(false)
@@ -1166,7 +1297,7 @@ function App() {
     const gap = 4
     const w = blocos.reduce((n,b,i)=>n+b.w+(formatacao[pecas[i].id]?.ctEspaco||0),0) + gap * Math.max(0,pecas.filter(p=>!p.espacador).length-1)
     const h = Math.max(...blocos.map(b=>b.h))
-    if (w > 1000 || h > 480) throw new Error(`Composição ${w} × ${h} px excede o limite de teste 1000 × 480. Reduza os objetos.`)
+    if (w > 16384 || h > 480) throw new Error(`Composição ${w} × ${h} px excede o limite de 16384 × 480. Reduza os objetos.`)
     const c = document.createElement('canvas'); c.width=w; c.height=h
     const ctx=c.getContext('2d'); ctx.fillStyle='white'; ctx.fillRect(0,0,w,h)
     ctx.imageSmoothingEnabled=false
@@ -1217,6 +1348,7 @@ function App() {
 
   function pararEnvio() {
     abortRef.current = true
+    finalizarMedicaoEnvio('Interrompido')
     const ackPendente = ackResolverRef.current
     limparAck()
     ackPendente?.reject(new Error('Envio interrompido'))
@@ -1404,25 +1536,66 @@ function App() {
   }
 
   const [abaCodigo,setAbaCodigo] = useState('gerar')
-  const [codigoCopiado,setCodigoCopiado] = useState(null)
+  const clipboardPeca = useRef(null)
   const imagemDaArea = useRef(null)
+  const clonarPeca = valor => valor == null ? valor : JSON.parse(JSON.stringify(valor))
+
+  function copiarNaArea() {
+    if(enviando)return
+    const img=imagens.find(i=>i.id===ativo)
+    const valor=valorPeca(ativo)
+    if(!img&&!valor){setRetorno('Selecione um objeto para copiar.');return}
+    clipboardPeca.current=clonarPeca(img
+      ? {tipo:'imagem',imagem:img,estilo:formatacao[ativo]||{}}
+      : {tipo:'texto',valor,estilo:formatacao[ativo]||{}})
+    setRetorno('Objeto copiado.')
+    if(!img && navigator.clipboard?.writeText){
+      try{Promise.resolve(navigator.clipboard.writeText(valor)).catch(()=>{})}catch{}
+    }
+  }
+
+  function inserirPecaCopiada(item) {
+    const vazio=!imagemSelecionada && textoLivre(blocoAtivo) && !valorPeca(blocoAtivo)
+    const img=item.tipo==='imagem' ? clonarPeca(item.imagem) : null
+    const principal=img&&!imagemBase64
+    const id=img?(principal?'imagem':'imagem-'+crypto.randomUUID()):(vazio?blocoAtivo:'livre-'+crypto.randomUUID())
+    if(img){
+      if(principal){
+        setImagemNome(img.nome);setImagemBase64(img.base64);setPreview(img.preview)
+        setImagemEditavel(img.editableImage||null);setOrigemEfeito(null);setCodigoDaPrevia('');setModo('image')
+      }else setExtras(a=>[...a,{...img,id}])
+      if(vazio)setTextosLivres(t=>{const a={...t};delete a[blocoAtivo];return a})
+      setImagemSelecionada(id)
+    }else{
+      setTextosLivres(t=>({...t,[id]:item.valor}))
+      setBlocoAtivo(id);setImagemSelecionada(false)
+    }
+    setOrdem(o=>{
+      if(vazio&&id===blocoAtivo)return o
+      const a=o.filter(k=>k!==id),pos=a.indexOf(ativo)
+      if(vazio&&pos>=0)a.splice(pos,1,id)
+      else a.splice(pos<0?a.length:pos+1,0,id)
+      return a
+    })
+    setFormatacao(f=>{
+      const estilo=clonarPeca(item.estilo||{})
+      if(vazio&&f[blocoAtivo]?.ctEspaco)estilo.ctEspaco=f[blocoAtivo].ctEspaco
+      const a={...f,[id]:estilo}
+      if(vazio&&id!==blocoAtivo)delete a[blocoAtivo]
+      return a
+    })
+    editarId.current=null;cursorIcone.current=null;setPainel('area')
+    setRetorno('Objeto colado.')
+  }
 
   async function colarNaArea() {
-    if (!codigoCopiado) {
-      try {
-        setTexto(await navigator.clipboard.readText())
-      } catch {
-        setRetorno('Use a opção Colar do teclado.')
-      }
-      return
-    }
-
-    try {
-      inserirBitmapIcone(codigoCopiado.canvas, codigoCopiado.nome)
-      setCodigoCopiado(null)
-    } catch (erro) {
-      setRetorno(erro.message)
-    }
+    if(enviando)return
+    try{
+      if(clipboardPeca.current){inserirPecaCopiada(clipboardPeca.current);return}
+      const valor=await navigator.clipboard.readText()
+      if(valor)inserirPecaCopiada({tipo:'texto',valor,estilo:{}})
+      else setRetorno('Nenhum objeto para colar.')
+    }catch{setRetorno('Copie um objeto ou use Colar do teclado.')}
   }
 
   function acrescentarBitmap(imagem, nome) {
@@ -1703,7 +1876,7 @@ function App() {
                   editarId.current=selecionada?.id||null;setPreviaUniversal(selecionada?.preview||null);setProjetoUniversal(selecionada?.editableImage||null);setUniversalTab('image');setUniversalTool('Tamanho da letra');setEfeito('');
                 }}>EDITOR UNIVERSAL</button>
               </div>}
-              <div className="edit-actions ct-grid-quatro"><button className="btn" onClick={async()=>{try{await navigator.clipboard.writeText(valorPeca(blocoAtivo))}catch{setRetorno('Não foi possível copiar.')}}}>Copiar</button><button className="btn" disabled={enviando} onClick={colarNaArea}>Colar</button><button className="btn" disabled={enviando} onClick={()=>ajustarEspaco(-4)}>− Espaço</button><button className="btn" disabled={enviando} onClick={()=>ajustarEspaco(4)}>+ Espaço</button><button className="btn ct-remover" disabled={enviando} style={{gridColumn:"span 2"}} onClick={removerSelecao}>Remover</button><button className="btn" style={{gridColumn:"span 2"}} onClick={()=>setPainel('area')}>Voltar</button></div>
+              <div className="edit-actions ct-grid-quatro"><button className="btn" disabled={enviando} onClick={copiarNaArea}>Copiar</button><button className="btn" disabled={enviando} onClick={colarNaArea}>Colar</button><button className="btn" disabled={enviando} onClick={()=>ajustarEspaco(-4)}>− Espaço</button><button className="btn" disabled={enviando} onClick={()=>ajustarEspaco(4)}>+ Espaço</button><button className="btn ct-remover" disabled={enviando} style={{gridColumn:"span 2"}} onClick={removerSelecao}>Remover</button><button className="btn" style={{gridColumn:"span 2"}} onClick={()=>setPainel('area')}>Voltar</button></div>
             </div>
           )}
 
@@ -1744,7 +1917,9 @@ function App() {
               const copia=document.createElement('canvas')
               copia.width=canvas.width;copia.height=canvas.height
               copia.getContext('2d').drawImage(canvas,0,0)
-              setCodigoCopiado({canvas:copia,nome})
+              let raw='';for(const byte of encodeIndustrialBmp(copia))raw+=String.fromCharCode(byte)
+              clipboardPeca.current={tipo:'imagem',imagem:{nome,base64:btoa(raw),preview:copia.toDataURL()},estilo:{}}
+              setRetorno('Código copiado.')
               setPainel('area')
             }}/> : abaCodigo==='salvos' ? <div>{Object.entries(carregarCatalogoBmp()).map(([chave,item])=><button key={chave} className="btn btn-full" onClick={()=>{setCodigoBmp(chave);setAbaCodigo('vincular');buscarCodigoBmp(chave)}}>{chave} → {item.nome}</button>)}{!Object.keys(carregarCatalogoBmp()).length&&<p>Nenhum vínculo salvo.</p>}</div> : <div style={{marginTop:16}}>
             <strong>CÓDIGO DE BARRAS / QR CODE → BMP</strong>
@@ -1834,15 +2009,27 @@ function App() {
           <div className="more-tools" style={{display:'grid',gridTemplateColumns:'repeat(2,minmax(0,1fr))',gap:8}}>
             <button className="btn" style={moreButton} onClick={()=>setExtraMenu('links')}><Icon name="link"/>VÍNCULOS SALVOS</button>
             <div style={{display:'flex',flexDirection:'column',justifyContent:'center',background:'linear-gradient(#244ce8,#1035cf)',borderRadius:7,color:'white',minWidth:0}}><Icon name="printer"/><TesteImpressao onBitmap={bitmapIndustrial} disabled={enviando}/></div>
-            <button className="btn" style={moreButton} onClick={()=>setExtraMenu('log')}><Icon name="list"/>DETALHES DO ENVIO</button>
+            <button className="btn" style={moreButton} onClick={()=>setDetalhesEnvioAberto(true)}><Icon name="list"/>DETALHES DO ENVIO</button>
             <button className="btn" style={moreButton} onClick={()=>setExtraMenu('tech')}><Icon name="settings"/>FERRAMENTAS TÉCNICAS</button>
           </div>
           {extraMenu==='tech'&&<FerramentasTecnicas disabled={enviando||releOcupado||buscandoCT} onBack={()=>setExtraMenu('')} onRelay={()=>{setExtraMenu('');imprimirPeloRele()}} onBitmap={(c,n)=>{setExtraMenu('');bitmapIndustrial(c,n)}}/>}
-          {extraMenu&&extraMenu!=='tech'&&<div className="modal-overlay"><div className="variable-modal effect-modal"><h2>{extraMenu==='links'?'VÍNCULOS SALVOS':'DETALHES DO ENVIO'}</h2>{extraMenu==='links'?<>{Object.entries(carregarCatalogoBmp()).length===0&&<p>Nenhum vínculo salvo.</p>}{Object.entries(carregarCatalogoBmp()).map(([key,r])=><div key={key}><p>{key} → {r.nome}</p><button className="btn" disabled={enviando} onClick={()=>{mostrarBmpCatalogo(r.nome,r.base64,key);setExtraMenu('');setPainel('area')}}>ABRIR</button><button className="btn" disabled={enviando} onClick={()=>{if(window.confirm('Excluir vínculo?')){const c=carregarCatalogoBmp();delete c[key];salvarCatalogoBmp(c);setExtraMenu('');}}}>EXCLUIR</button></div>)}</>:<div className="result-box" style={{whiteSpace:'pre-wrap'}}>{status} · {progresso}%<p>{retorno}</p></div>}<button className="btn btn-full" onClick={()=>setExtraMenu('')}>VOLTAR</button><footer className="ct-credit">Desenvolvido por Cássio Lucena • CEO Lucenaart</footer></div></div>}
+          {extraMenu==='links'&&<div className="modal-overlay"><div className="variable-modal effect-modal"><h2>{extraMenu==='links'?'VÍNCULOS SALVOS':'DETALHES DO ENVIO'}</h2>{extraMenu==='links'?<>{Object.entries(carregarCatalogoBmp()).length===0&&<p>Nenhum vínculo salvo.</p>}{Object.entries(carregarCatalogoBmp()).map(([key,r])=><div key={key}><p>{key} → {r.nome}</p><button className="btn" disabled={enviando} onClick={()=>{mostrarBmpCatalogo(r.nome,r.base64,key);setExtraMenu('');setPainel('area')}}>ABRIR</button><button className="btn" disabled={enviando} onClick={()=>{if(window.confirm('Excluir vínculo?')){const c=carregarCatalogoBmp();delete c[key];salvarCatalogoBmp(c);setExtraMenu('');}}}>EXCLUIR</button></div>)}</>:<div className="result-box" style={{whiteSpace:'pre-wrap'}}>{status} · {progresso}%<p>{retorno}</p></div>}<button className="btn btn-full" onClick={()=>setExtraMenu('')}>VOLTAR</button><footer className="ct-credit">Desenvolvido por Cássio Lucena • CEO Lucenaart</footer></div></div>}
         </section>)}
         {painel!=='mais' && <div className="result-box" role="status">{retorno}</div>}
       </main>
       <footer className="ct-credit">Desenvolvido por Cássio Lucena • CEO Lucenaart</footer>
+
+      {detalhesEnvioAberto&&<div className="modal-overlay"><div className="variable-modal effect-modal" role="dialog" aria-modal="true" aria-label="Detalhes do envio" style={{maxHeight:'85dvh',overflowY:'auto'}}>
+        <h2>DETALHES DO ENVIO</h2>
+        <label style={{display:'flex',alignItems:'center',gap:8,padding:'8px 0',fontWeight:700,color:'#1035cf'}}>
+          <input type="checkbox" checked={turboEnvio} disabled={enviando} onChange={e=>setTurboEnvio(e.target.checked)}/> TURBO — VELOCIDADE MÁXIMA
+        </label>
+        <small>Até 244 bytes por pacote, sem pausa fixa. Desmarque para usar o modo compatível (180 bytes / 200 ms). O ACK do CT120 é obrigatório nos dois modos.</small>
+        <MedidorEnvio medicaoRef={medicaoEnvioRef}/>
+        <div className="result-box" style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>{status} · {progresso}%<p>{retorno}</p></div>
+        <button className="btn btn-full" onClick={()=>setDetalhesEnvioAberto(false)}>VOLTAR</button>
+        <footer className="ct-credit">Desenvolvido por Cássio Lucena • CEO Lucenaart</footer>
+      </div></div>}
 
       {qr && <div className="modal-overlay">
         <section className="variable-modal" role="dialog" aria-modal="true" aria-label="Leitura universal" style={{padding:16,maxHeight:'80dvh',overflowY:'auto',gap:8}}>
