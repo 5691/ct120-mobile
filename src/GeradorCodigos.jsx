@@ -178,7 +178,7 @@ export default function GeradorCodigos({onCopy,onUse,onBack,disabled}){
  const [config,C]=useState({...padrao}),[aba,T]=useState('codigo'),[minimo,M]=useState(0),[aplicavel,U]=useState(false),[importado,I]=useState(false)
  const linear=ehLinear(format)&&!importado
  const nome=()=>original.current?.nome||format+'.bmp'
- const azul='#1035cf'
+ const azul='#1236CE'
  const btn={background:azul,color:'white',border:0,borderRadius:6,padding:'10px 6px',fontWeight:700,fontSize:12,minHeight:38,touchAction:'manipulation',boxSizing:'border-box'}
  const row={display:'flex',gap:5,flexWrap:'wrap',alignItems:'stretch'}
  const button=(label,fn,off=false,extra={})=><button type="button" style={{...btn,flex:1,minWidth:0,opacity:off?.45:1,...extra}} disabled={off} onClick={fn}>{label}</button>
@@ -240,9 +240,7 @@ export default function GeradorCodigos({onCopy,onUse,onBack,disabled}){
   const f=e.target.files?.[0];e.target.value='';if(!f)return
   const token=++importToken.current
   try{
-   if(f.size>10485760)throw Error('BMP maior que 10 MB.')
-   const header=new Uint8Array(await f.slice(0,2).arrayBuffer())
-   if(header[0]!==66||header[1]!==77)throw Error('Arquivo BMP inválido.')
+   if(f.size>10485760)throw Error('Imagem maior que 10 MB.')
    const u=URL.createObjectURL(f)
    try{
     const im=new Image();im.src=u;await im.decode()
@@ -250,7 +248,7 @@ export default function GeradorCodigos({onCopy,onUse,onBack,disabled}){
     conferirDimensoes(im.width,im.height)
     const c=document.createElement('canvas');c.width=im.width;c.height=im.height
     const x=c.getContext('2d');x.fillStyle='white';x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0);tornarMonocromatico(c)
-    gerado.current=false;original.current={canvas:c,nome:f.name};I(true);T('codigo');updateConfig({...padrao});gerar(padrao)
+    gerado.current=false;original.current={canvas:c,nome:f.name.replace(/\.[^.]+$/,'')+'.bmp'};I(true);T('codigo');updateConfig({...padrao});gerar(padrao)
    }finally{URL.revokeObjectURL(u)}
   }catch(e){if(token===importToken.current){E(true);S(e.message)}}
  }
@@ -272,20 +270,21 @@ export default function GeradorCodigos({onCopy,onUse,onBack,disabled}){
     <canvas ref={previewRef} aria-label="Prévia do código" style={{display:temPrevia?'block':'none',width:'auto',height:'auto',maxWidth:'100%',maxHeight:'100%',objectFit:'contain',imageRendering:linear?'auto':'pixelated'}}/>
    </div>
    <div role="tablist" aria-label="Ajustes do código" style={{display:'grid',gridTemplateColumns:'repeat(3,minmax(0,1fr))',gap:5}}>
-    {[['codigo','CÓDIGO'],['barras','BARRAS'],['numeros','NÚMEROS']].map(([id,n])=><button key={id} type="button" role="tab" aria-selected={aba===id} disabled={id==='numeros'&&!linear} onClick={()=>trocarAba(id)} style={{...btn,background:aba===id?azul:'#e9eefb',color:aba===id?'white':azul,opacity:id==='numeros'&&!linear?.45:1}}>{n}</button>)}
+    {[['codigo','CÓDIGO'],['barras','BARRAS'],['numeros','NÚMEROS']].map(([id,n])=><button key={id} type="button" role="tab" aria-selected={aba===id} disabled={id==='numeros'&&!linear} onClick={()=>trocarAba(id)} style={{...btn,background:azul,color:'white',opacity:id==='numeros'&&!linear?.45:aba===id?1:.58}}>{n}</button>)}
    </div>
   </div>
   <div role="tabpanel" style={panelStyle}>
    {aba==='codigo'&&<div style={{display:'flex',flexDirection:'column',gap:5}}>
+    {step('Escala do código','scale',0,3,1,{format:n=>n===0?'Auto':n+'×',reset:0})}
     <label style={label}>Formato do código<select value={format} disabled={disabled} onChange={e=>trocarFormato(e.target.value)} style={selectStyle}>{formats.map(([n,id])=><option key={id} value={id}>{n}</option>)}</select></label>
     <textarea placeholder="Conteúdo do código" aria-label="Conteúdo do código" value={value} disabled={disabled} onChange={e=>{V(e.target.value);invalidar()}} style={{width:'100%',minHeight:65,boxSizing:'border-box',fontSize:16}}/>
-    <div style={row}>{button('GERAR CÓDIGO',generate,disabled)}{button('COPIAR',()=>{if(ready){if(aplicavel)onCopy(ref.current,nome());else S('Código acima de 480 × 240 px. Exporte o BMP ou reduza as dimensões.')}else if(!gerado.current&&!original.current)navigator.clipboard.writeText(value).catch(e=>S(e.message))},disabled||(!ready&&(gerado.current||!!original.current)))}</div>
+    <div style={row}>{button('GERAR CÓDIGO',generate,disabled)}{button('COPIAR',()=>{if(ready){if(aplicavel)onCopy(ref.current,nome());else S('Código acima de 480 × 240 px. Exporte a imagem ou reduza as dimensões.')}else if(!gerado.current&&!original.current)navigator.clipboard.writeText(value).catch(e=>S(e.message))},disabled||(!ready&&(gerado.current||!!original.current)))}</div>
     <div style={row}>{button('COLAR',async()=>{try{const v=await navigator.clipboard.readText();V(v);invalidar()}catch(e){S(e.message)}},disabled)}{button('LIMPAR',clear,disabled)}</div>
-    <input ref={picker} type="file" accept=".bmp,image/bmp,image/x-ms-bmp" hidden onChange={importar}/>
-    <div style={row}>{button('IMPORTAR BMP',()=>picker.current.click(),disabled)}{button('EXPORTAR BMP',exportar,!ready||disabled)}</div>
+    <input ref={picker} type="file" accept="image/*,.bmp,.png,.jpg,.jpeg" hidden onChange={importar}/>
+    <div style={row}>{button('IMPORTAR IMAGEM',()=>picker.current.click(),disabled)}{button('EXPORTAR IMAGEM',exportar,!ready||disabled)}</div>
    </div>}
    {aba==='barras'&&<div>
-    {step('Escala do código','scale',0,4,1,{format:n=>n===0?'Auto':n+'×',reset:0})}
+    {step('Escala do código','scale',0,3,1,{format:n=>n===0?'Auto':n+'×',reset:0})}
     {linear&&<>
      {step('Altura das barras (mm)','altura',2,60,.1,{format:n=>mm(n)+' mm'})}
      {step('Largura do código (mm)','largura',5,40,.1,{format:n=>n===null?'Auto':mm(n)+' mm',reset:null})}
@@ -306,7 +305,7 @@ export default function GeradorCodigos({onCopy,onUse,onBack,disabled}){
     <div style={row}>{button('RESTAURAR NÚMEROS',()=>mudar(numerosPadrao),disabled)}</div>
    </div>}
   </div>
-  {temPrevia&&linear&&<small style={{color:'#52647c'}}>Prévia em alta definição • BMP de impressão em 300 DPI.</small>}
+  {temPrevia&&linear&&<small style={{color:'#52647c'}}>Prévia em alta definição • Imagem de impressão em 300 DPI.</small>}
   <small role="status" style={{color:erro?'#b91c1c':azul,minHeight:15,lineHeight:1.3}}>{status}</small>
   <div style={{...row,flexWrap:'nowrap'}}>{button('USAR NA ÁREA DE TRABALHO',()=>onUse(ref.current,nome()),!ready||!aplicavel||disabled,{flex:3})}{button('VOLTAR',onBack,false,{flex:1})}</div>
  </div>

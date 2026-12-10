@@ -1,5 +1,4 @@
 import EditorUniversalPRO from './EditorUniversalPRO.jsx'
-import LeitorLC2D from './LeitorLC2D.jsx'
 import { flushSync } from 'react-dom'
 import { organizarLeitura } from './organizarLeitura.mjs'
 import GeradorCodigos from './GeradorCodigos.jsx'
@@ -17,10 +16,13 @@ const RELE_NAME = 'LUCENAART-PRINT'
 const RELE_SERVICE_UUID = '0000fff0-0000-1000-8000-00805f9b34fb'
 const RELE_WRITE_UUID = '0000fff2-0000-1000-8000-00805f9b34fb'
 
+const nomeImagemVisivel = nome => String(nome || '').replace(/\.bmp$/i, '') || 'Imagem'
+
 const sleep = (ms) => new Promise(resolve => setTimeout(resolve, ms))
 
 const iconPaths = {"save": "M4 3h14l3 3v15H3V3h1 M7 3v7h10V3 M7 21v-8h10v8", "folder": "M3 6h7l2 3h9v11H3z", "send": "M3 10l18-7-7 18-4-8z M10 13L21 3", "trash": "M4 6h16 M9 6V3h6v3 M6 6l1 15h10l1-15 M10 10v7 M14 10v7", "texto": "M5 5h14 M12 5v14 M8 19h8 M5 5v3 M19 5v3", "variaveis": "M9 3H7l-1 7-3 2 3 2 1 7h2 M15 3h2l1 7 3 2-3 2-1 7h-2", "codigos": "M3 4v16 M6 4v16 M10 4v16 M12 4v16 M16 4v16 M21 4v16", "imagens": "M3 3h18v18H3z M3 17l6-6 4 4 3-3 5 5 M7 7h2v2H7z", "grid": "M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z", "novo": "M5 3h10l4 4v7 M5 3v18h8 M15 3v5h4 M8 12h7 M18 15v8 M14 19h8", "printer": "M6 8V3h12v5 M6 17H3V8h18v9h-3 M6 14h12v7H6z M17 11h1"}
 Object.assign(iconPaths,{link:'M10 13l4-4 M8 16l-2 2a4 4 0 0 1-6-6l5-5a4 4 0 0 1 6 0 M16 8l2-2a4 4 0 0 1 6 6l-5 5a4 4 0 0 1-6 0',list:'M9 6h12 M9 12h12 M9 18h12 M3 6l1 1 2-2 M3 12l1 1 2-2 M3 18l1 1 2-2',settings:'M12 2v4 M12 18v4 M2 12h4 M18 12h4 M5 5l3 3 M16 16l3 3 M5 19l3-3 M16 8l3-3 M12 8a4 4 0 1 0 0 8a4 4 0 1 0 0-8'});
+Object.assign(iconPaths,{scan:'M3 8V3h5m8 0h5v5m0 8v5h-5M8 21H3v-5M7 8v8m3-8v8m4-8v8m3-8v8',camera:'M3 7h4l2-3h6l2 3h4v14H3z M12 10a4 4 0 1 0 0 8a4 4 0 1 0 0-8'})
 const moreButton={display:'flex',flexDirection:'column',alignItems:'center',justifyContent:'center',gap:5,minHeight:70,width:'100%',minWidth:0,borderRadius:7,whiteSpace:'normal',fontSize:11,background:'linear-gradient(#244ce8,#1035cf)'};
 function Icon({name}) { return <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d={iconPaths[name] || iconPaths.grid}/></svg> }
 
@@ -45,10 +47,10 @@ function IconesPRO({onSymbol,onBitmap,disabled,onBack}) {
  return <div role="dialog" aria-label="Biblioteca de ícones PRO" style={{position:'fixed',inset:0,zIndex:9999,background:'#fff',color:'#172033',display:'flex',flexDirection:'column',gap:8,padding:'calc(env(safe-area-inset-top, 0px) + 12px) 12px calc(env(safe-area-inset-bottom, 0px) + 12px)',boxSizing:'border-box'}}>
  <input type="search" placeholder="Pesquisar símbolo ou categoria" value={busca} onChange={e=>B(e.target.value)} style={{padding:10,border:'1px solid #1035cf',borderRadius:6,width:'100%',boxSizing:'border-box'}}/>
  <div style={{display:'flex',overflowX:'auto',gap:5,flexShrink:0}}>{cats.map(g=><button key={g} style={{...btn,whiteSpace:'nowrap',background:categoria===g?'#fff':'#1035cf',color:categoria===g?'#1035cf':'white',border:'1px solid #1035cf'}} onClick={()=>C(g)}>{g}</button>)}</div>
- <div style={{flex:1,minHeight:0,overflowY:'auto'}}>{entries.filter(([g])=>categoria==='Todos'||categoria===g).map(([g,items])=>{const list=items.filter(i=>norm(g+' '+i.nome+' '+(i.symbol||'')).includes(norm(busca)));return list.length>0&&<section key={g}><h3 style={{fontSize:14,color:'#1035cf',margin:'8px 0'}}>{g}</h3><div style={{display:'grid',gridTemplateColumns:'repeat(auto-fill,minmax(76px,1fr))',gap:5}}>{list.map(i=><button key={i.id||i.symbol} onClick={()=>select(i)} style={{background:'white',color:'black',border:sel&&(sel.id?sel.id===i.id:sel.symbol&&sel.symbol===i.symbol)?'2px solid #1035cf':'1px solid #cbd5e1',borderRadius:6,minHeight:70,padding:5,display:'flex',flexDirection:'column',alignItems:'center',justifyContent:'center'}}>{i.preview?<img src={i.preview} style={{maxWidth:'100%',maxHeight:36}}/>:<span style={{fontSize:27,fontFamily:'Arial, sans-serif'}}>{i.symbol}</span>}<span style={{fontSize:10}}>{i.nome}</span></button>)}</div></section>})}</div>
- <div style={{display:'flex',alignItems:'center',gap:8,border:'1px solid #cbd5e1',borderRadius:6,padding:6,minHeight:42}}>{prev&&<img src={prev.url} style={{maxWidth:100,maxHeight:55,imageRendering:'pixelated'}}/>}<span style={{fontSize:12}}>{sel?.nome||'Selecione um ícone'} {prev&&` • ${prev.w} × ${prev.h} px`}</span></div>
+ <div style={{flex:1,minHeight:0,overflowY:'auto'}}>{entries.filter(([g])=>categoria==='Todos'||categoria===g).map(([g,items])=>{const list=items.filter(i=>norm(g+' '+i.nome+' '+(i.symbol||'')).includes(norm(busca)));return list.length>0&&<section key={g}><h3 style={{fontSize:14,color:'#1035cf',margin:'8px 0'}}>{g}</h3><div style={{display:'grid',gridTemplateColumns:'repeat(auto-fill,minmax(76px,1fr))',gap:5}}>{list.map(i=><button key={i.id||i.symbol} onClick={()=>select(i)} style={{background:'white',color:'black',border:sel&&(sel.id?sel.id===i.id:sel.symbol&&sel.symbol===i.symbol)?'2px solid #1035cf':'1px solid #cbd5e1',borderRadius:6,minHeight:70,padding:5,display:'flex',flexDirection:'column',alignItems:'center',justifyContent:'center'}}>{i.preview?<img src={i.preview} style={{maxWidth:'100%',maxHeight:36}}/>:<span style={{fontSize:27,fontFamily:'Arial, sans-serif'}}>{i.symbol}</span>}<span style={{fontSize:10}}>{nomeImagemVisivel(i.nome)}</span></button>)}</div></section>})}</div>
+ <div style={{display:'flex',alignItems:'center',gap:8,border:'1px solid #cbd5e1',borderRadius:6,padding:6,minHeight:42}}>{prev&&<img src={prev.url} style={{maxWidth:100,maxHeight:55,imageRendering:'pixelated'}}/>}<span style={{fontSize:12}}>{sel ? nomeImagemVisivel(sel.nome) : 'Selecione um ícone'} {prev&&` • ${prev.w} × ${prev.h} px`}</span></div>
  <div style={{display:'flex',alignItems:'center',gap:5,fontSize:12}}><b>Tamanho</b><button style={btn} onClick={()=>P(n=>Math.max(10,n-5))}>−</button><input aria-label="Tamanho" type="range" min="10" max="500" step="5" value={pct} onChange={e=>P(+e.target.value)} style={{flex:1,minWidth:35}}/><button style={btn} onClick={()=>P(n=>Math.min(500,n+5))}>+</button><span>{pct}%</span><button style={btn} onClick={()=>P(100)}>Restaurar</button></div>
- {erro&&<div style={{color:'#b91c1c',fontSize:12}}>{erro}</div>}<input ref={file} type="file" accept=".bmp,.png,.jpg,.jpeg,.svg" hidden onChange={importar}/><div style={{display:'grid',gridTemplateColumns:'repeat(3,minmax(0,1fr))',gap:5}}>{[['IMPORTAR ÍCONE',()=>file.current.click(),false],['SALVAR',salvar,!prev||!!sel?.id],['RENOMEAR',salvar,!sel?.id],['EXCLUIR',()=>{if(confirm('Excluir '+sel.nome+'?')&&persist(meus.filter(i=>i.id!==sel.id)))select(null)},!sel?.id],['EXPORTAR BMP',exportar,!prev],['VOLTAR',onBack,false],['USAR NA ÁREA DE TRABALHO',usar,!prev||disabled]].map(([label,fn,off],i)=><button key={label} disabled={off} onClick={fn} style={{...btn,opacity:off?.45:1,gridColumn:i===6?'1 / -1':undefined}}>{label}</button>)}</div></div>
+ {erro&&<div style={{color:'#b91c1c',fontSize:12}}>{erro}</div>}<input ref={file} type="file" accept=".bmp,.png,.jpg,.jpeg,.svg" hidden onChange={importar}/><div style={{display:'grid',gridTemplateColumns:'repeat(3,minmax(0,1fr))',gap:5}}>{[['IMPORTAR ÍCONE',()=>file.current.click(),false],['SALVAR',salvar,!prev||!!sel?.id],['RENOMEAR',salvar,!sel?.id],['EXCLUIR',()=>{if(confirm('Excluir '+nomeImagemVisivel(sel.nome)+'?')&&persist(meus.filter(i=>i.id!==sel.id)))select(null)},!sel?.id],['EXPORTAR IMAGEM',exportar,!prev],['VOLTAR',onBack,false],['USAR NA ÁREA DE TRABALHO',usar,!prev||disabled]].map(([label,fn,off],i)=><button key={label} disabled={off} onClick={fn} style={{...btn,opacity:off?.45:1,gridColumn:i===6?'1 / -1':undefined}}>{label}</button>)}</div></div>
 }
 
 function FerramentasTecnicas({onBitmap,onRelay,onBack,disabled}) {
@@ -107,7 +109,7 @@ function criarMedicaoEnvio(dataType, data, total, mtu) {
   const dadosUteis = imagem
     ? Math.max(0, Math.floor(data.length * 3 / 4) - (data.endsWith('==') ? 2 : data.endsWith('=') ? 1 : 0))
     : data.byteLength
-  return {tipo:imagem?'Imagem / BMP':'Texto / Variáveis', total, mtu, dadosUteis,
+  return {tipo:imagem?'Imagem':'Texto / Variáveis', total, mtu, dadosUteis,
     inicio:null, fim:null, estado:'Aguardando primeiro pacote', bytesEnviados:0,
     bytesConfirmados:0, pacotesEnviados:0, pacotesConfirmados:0, tentativas:0,
     repeticoes:0, falhas:0}
@@ -153,10 +155,101 @@ function MedidorEnvio({medicaoRef}) {
   </section>
 }
 
+const exemploLeitor = 'Código: 12345\nObra: A-01\nCliente: Lucenaart\nPeça: 02\nDimensão: 25 mm\nLote: 00125\nValidade: 10/12/27'
+function formatarLeituraUniversal(original, modo) {
+  if(modo==='original') return original
+  const n=Number(modo)
+  if(![1,2,3].includes(n)) return original
+  const linhas=original.split(/\r\n|\r|\n/).filter(l=>l.trim())
+  const chaves=linhas.map(l=>l.split(':')[0].normalize('NFD').replace(/\p{M}/gu,'').replace(/\s/g,'').toLowerCase())
+  const canonicas=chaves.map(k=>({codigo:'cod','n°':'nº','n.':'nº',no:'nº',numero:'nº','descricao/dimensao(mt)':'dimensao','peso(kg)':'peso','volume(m3)':'volume'}[k]||k))
+  const conhecidos=/^(codigo|cod|obra|cliente|peca|nº|n°|n\.|no|numero|descricao\/dimensao\(mt\)|dimensao|peso\(kg\)|peso|volume\(m3\)|volume|lote|validade)$/
+  const legacy=linhas.length>0&&linhas.every((l,i)=>l.includes(':')&&l.slice(l.indexOf(':')+1).trim()&&conhecidos.test(chaves[i]))&&new Set(canonicas).size===canonicas.length
+  if(legacy) return organizarLeitura(original,n)
+  // Arbitrary QR content: keep every word/field rather than discard unfamiliar fields.
+  const campos=original.split(/\r\n|\r|\n|\s*\|\s*/).map(x=>x.trim()).filter(Boolean)
+  const partes=campos.length>1?campos:original.trim().split(/\s+/).filter(Boolean)
+  if(!partes.length)return original
+  if(n===1)return partes.join(campos.length>1?' | ':' ')
+  const blocos=Math.min(n,partes.length),resultado=[]
+  for(let i=0;i<blocos;i++)resultado.push(partes.slice(Math.floor(i*partes.length/blocos),Math.floor((i+1)*partes.length/blocos)).join(campos.length>1?' | ':' '))
+  return resultado.join('\n')
+}
 function App() {
-  const [qr, setQr] = useState(null)
-  function revisarQr(n) {
-    setQr({...qr, etapa:'revisar', linhas:n, texto:organizarLeitura(qr.original,n)})
+  const [leituraOriginal,setLeituraOriginal]=useState(null)
+  const [leituraModo,setLeituraModo]=useState('original')
+  const [leituraTexto,setLeituraTexto]=useState(exemploLeitor)
+  const [leituraStatus,setLeituraStatus]=useState('')
+  const leitorGaleria=useRef(null),leitorArquivos=useRef(null),leitorCampo=useRef(null),leitorCopia=useRef('')
+  const leitorEmCurso=useRef(false)
+  function abrirLeitorUniversal(){
+    setLeituraOriginal(null);setLeituraModo('original');setLeituraTexto(exemploLeitor);setLeituraStatus('');setAbaCodigo('leitor')
+  }
+  function receberLeitura(valor){
+    const textoLido=String(valor??'')
+    if(!textoLido.trim()){setLeituraStatus('Nenhum código encontrado.');return}
+    setLeituraOriginal(textoLido);setLeituraModo('original');setLeituraTexto(textoLido);setLeituraStatus('Código lido. Escolha como deseja organizar.')
+  }
+  function mudarLinhasLeitor(modo){
+    setLeituraModo(modo);setLeituraTexto(formatarLeituraUniversal(leituraOriginal??exemploLeitor,modo))
+  }
+  function editarLeitura(valor){
+    setLeituraOriginal(valor);setLeituraTexto(valor);setLeituraModo('original')
+    setLeituraStatus(valor.trim()?'Conteúdo editado. Confira antes de utilizar.':'Digite, cole ou leia um código.')
+  }
+  async function copiarLeitura(){
+    const campo=leitorCampo.current
+    const a=campo?.selectionStart??0,b=campo?.selectionEnd??0
+    const texto=b>a?leituraTexto.slice(a,b):leituraTexto
+    if(!texto)return
+    leitorCopia.current=texto
+    try {
+      if(!navigator.clipboard?.writeText)throw Error('Área de transferência indisponível')
+      await navigator.clipboard.writeText(texto);setLeituraStatus('Conteúdo copiado.')
+    } catch {
+      campo?.focus();campo?.setSelectionRange(b>a?a:0,b>a?b:leituraTexto.length)
+      try { if(document.execCommand('copy')){setLeituraStatus('Conteúdo copiado.');return} } catch {}
+      setLeituraStatus('Conteúdo disponível para colar no leitor. Para copiar ao sistema, use a opção Copiar do teclado.')
+    }
+  }
+  async function colarLeitura(){
+    const campo=leitorCampo.current
+    const a=leituraOriginal===null?0:campo?.selectionStart??leituraTexto.length
+    const b=leituraOriginal===null?leituraTexto.length:campo?.selectionEnd??a
+    let texto
+    try {
+      if(!navigator.clipboard?.readText)throw Error('Área de transferência indisponível')
+      texto=await navigator.clipboard.readText()
+    } catch {
+      if(leitorCopia.current)texto=leitorCopia.current
+      else {campo?.focus();setLeituraStatus('Use Colar no menu do teclado para ler a área de transferência.');return}
+    }
+    if(!texto)return
+    editarLeitura(leituraTexto.slice(0,a)+texto+leituraTexto.slice(b))
+    requestAnimationFrame(()=>{campo?.focus();campo?.setSelectionRange(a+texto.length,a+texto.length)})
+  }
+  async function lerCameraUniversal(){
+    if(leitorEmCurso.current||enviando||lendoCodigo)return
+    leitorEmCurso.current=true;setLendoCodigo(true);setLeituraStatus('Abrindo câmera...')
+    try{
+      const resultado=await CapacitorBarcodeScanner.scanBarcode({hint:CapacitorBarcodeScannerTypeHint.ALL,scanInstructions:'Aponte a câmera para um código de barras ou QR Code'})
+      if(resultado?.ScanResult)receberLeitura(resultado.ScanResult)
+      else setLeituraStatus('Leitura cancelada.')
+    }catch(e){setLeituraStatus(/cancel/i.test(String(e?.message||e))?'Leitura cancelada.':'Não foi possível abrir a câmera. Use Galeria ou Arquivos.')}
+    finally{leitorEmCurso.current=false;setLendoCodigo(false)}
+  }
+  async function lerImagemUniversal(event){
+    const arquivo=event.target.files?.[0];event.target.value=''
+    if(!arquivo||leitorEmCurso.current||enviando||lendoCodigo)return
+    leitorEmCurso.current=true;setLendoCodigo(true);setLeituraStatus('Lendo imagem...')
+    let leitor
+    try{
+      if(arquivo.size>20*1024*1024)throw Error('Imagem maior que 20 MB.')
+      const {Html5Qrcode}=await import('html5-qrcode')
+      leitor=new Html5Qrcode('ctLeitorImagem',{verbose:false})
+      receberLeitura(await leitor.scanFile(arquivo,false))
+    }catch(e){setLeituraStatus(arquivo.size>20*1024*1024?'Imagem maior que 20 MB.':'Não foi possível localizar um código na imagem. Tente uma imagem mais nítida.')}
+    finally{try{leitor?.clear()}catch{}leitorEmCurso.current=false;setLendoCodigo(false)}
   }
   useEffect(() => { document.title = "CT 120 Destroyer" }, [])
   const [efeito, setEfeito] = useState("")
@@ -202,7 +295,7 @@ function App() {
   const importarRef = useRef(null)
   const bmpCatalogoRef = useRef(null)
   const [codigoBmp, setCodigoBmp] = useState('')
-  const [resultadoCodigoBmp, setResultadoCodigoBmp] = useState('Exemplo de teste: 040.346.593.592-02 → AFT 484.bmp')
+  const [resultadoCodigoBmp, setResultadoCodigoBmp] = useState('Leia ou digite o código para vincular uma imagem.')
   const [codigoDaPrevia, setCodigoDaPrevia] = useState('')
   const [lendoCodigo, setLendoCodigo] = useState(false)
 
@@ -1314,8 +1407,8 @@ function App() {
       if (!writeRef.current) throw new Error('Conecte o CT120 primeiro')
       if (imagemBase64 && codigoDaPrevia && codigoDaPrevia !== codigoBmp.trim()) {
         limparBmpDaPrevia()
-        setResultadoCodigoBmp('Código alterado. Toque em LOCALIZAR BMP.')
-        throw new Error('Localize o BMP do código atual antes de enviar.')
+        setResultadoCodigoBmp('Código alterado. Toque em LOCALIZAR IMAGEM.')
+        throw new Error('Localize a imagem do código atual antes de enviar.')
       }
       const pecas = [...new Set([...ordem, 'texto', 'imagem', 'adicional', ...Object.keys(textosLivres), ...extras.map(i=>i.id)])].map(id => {
         const imagem = id === 'imagem' ? (imagemBase64 ? {nome:imagemNome,base64:imagemBase64} : null) : extras.find(i=>i.id===id)
@@ -1328,7 +1421,7 @@ function App() {
       if (composicao && temVariavel) throw new Error('Composição com variáveis dinâmicas ainda não validada no CT120.')
       let tipoEnvio, data, nome = ''
       if (composicao) {
-        setRetorno('Preparando BMP da composição...')
+        setRetorno('Preparando imagem da composição...')
         data = await montarBmpComposicao(pecas)
         tipoEnvio = 'image'; nome = 'composicao.bmp'
       } else if (pecas[0].imagem) {
@@ -1413,7 +1506,7 @@ function App() {
   }
 
   // =========================================================
-  // CÓDIGO DE BARRAS / QR CODE → BMP — catálogo local
+  // CÓDIGO DE BARRAS / QR CODE → IMAGEM — catálogo local
   // =========================================================
   const CODIGO_TESTE = '040.346.593.592-02'
   const CATALOGO_BMP_KEY = 'catalogo_codigo_bmp_v1'
@@ -1442,9 +1535,9 @@ function App() {
   function validarBmpBase64(base64) {
     const bytes = base64ParaBytes(base64)
     if (bytes.length < 54 || bytes[0] !== 0x42 || bytes[1] !== 0x4d) {
-      throw new Error('Selecione um arquivo BMP válido.')
+      throw new Error('Selecione uma imagem válida.')
     }
-    if (bytes.length > LIMITE_BMP_BYTES) throw new Error('BMP maior que 10 MB.')
+    if (bytes.length > LIMITE_BMP_BYTES) throw new Error('Imagem maior que 10 MB.')
     return bytes
   }
 
@@ -1474,45 +1567,51 @@ function App() {
   }
 
   function alterarCodigoBmp(valor) {
-    const novo = valor
-    if (codigoDaPrevia && codigoDaPrevia !== novo.trim() && !enviando) {
-      limparBmpDaPrevia()
-      setResultadoCodigoBmp('Código alterado. Toque em LOCALIZAR BMP.')
+    if(vinculoPrevia && vinculoPrevia.chave!==valor.trim()){
+      setVinculoPrevia(null);setResultadoCodigoBmp('Código alterado. Toque em LOCALIZAR IMAGEM.')
     }
-    setCodigoBmp(novo)
+    setCodigoBmp(valor)
+  }
+
+  function abrirPreviaVinculo(chave, voltarAba='salvos') {
+    if(enviando)return
+    try {
+      const catalogo=carregarCatalogoBmp()
+      if(!Object.hasOwn(catalogo,chave))throw Error('Nenhuma imagem cadastrada para esse código.')
+      const registro=catalogo[chave]
+      validarBmpBase64(registro.base64)
+      setVinculoPrevia({chave,nome:registro.nome,base64:registro.base64})
+      setVoltarPreviaVinculo(voltarAba)
+      setAbaCodigo('previa')
+      setResultadoCodigoBmp('')
+    } catch(error){setResultadoCodigoBmp(error.message)}
   }
 
   function buscarCodigoBmp(codigoForcado = '') {
-    if (enviando) {
-      setRetorno('Pare o envio antes de trocar a imagem.')
-      return
-    }
-    const chave = (codigoForcado || codigoBmp).trim()
-    if (!chave) {
-      setRetorno('Leia ou digite o código primeiro.')
-      return
-    }
-
-    limparBmpDaPrevia()
-    try {
-      const catalogo = carregarCatalogoBmp()
-      const registro = catalogo[chave]
-
-      if (!registro) {
-        setResultadoCodigoBmp(`Nenhum BMP cadastrado para ${chave}.`)
-        setRetorno('Selecione o BMP correto e toque em VINCULAR BMP.')
-        return
-      }
-
+    if(enviando)return
+    const chave=(codigoForcado||codigoBmp).trim()
+    setVinculoPrevia(null)
+    if(!chave){setResultadoCodigoBmp('Leia ou digite o código primeiro.');return}
+    try{
+      const catalogo=carregarCatalogoBmp()
+      if(!Object.hasOwn(catalogo,chave))throw Error('Nenhuma imagem cadastrada para '+chave+'.')
+      const registro=catalogo[chave]
       validarBmpBase64(registro.base64)
-      mostrarBmpCatalogo(registro.nome, registro.base64, chave)
-      setResultadoCodigoBmp(`${chave} → ${registro.nome}`)
-      setRetorno(`✓ ${chave} → ${registro.nome}`)
-    } catch (error) {
-      limparBmpDaPrevia()
-      setResultadoCodigoBmp(`Não foi possível carregar o BMP de ${chave}.`)
-      setRetorno(`ERRO: ${error?.message || String(error)}`)
-    }
+      setVinculoPrevia({chave,nome:registro.nome,base64:registro.base64})
+      setResultadoCodigoBmp(chave+' → '+nomeImagemVisivel(registro.nome))
+    }catch(error){setResultadoCodigoBmp(error.message)}
+  }
+
+  function usarVinculoNaArea(){
+    if(enviando||!vinculoPrevia)return
+    try{
+      const {chave,nome,base64}=vinculoPrevia
+      const registro=carregarCatalogoBmp()[chave]
+      if(!registro||registro.base64!==base64||registro.nome!==nome)throw Error('O vínculo foi alterado. Abra novamente.')
+      validarBmpBase64(base64)
+      inserirPecaCopiada({tipo:'imagem',imagem:{nome,base64,preview:'data:image/bmp;base64,'+base64},estilo:{}})
+      setVinculoPrevia(null);setResultadoCodigoBmp('');setExtraMenu('')
+    }catch(error){setResultadoCodigoBmp(error.message)}
   }
 
   async function lerCodigoBmp() {
@@ -1535,7 +1634,11 @@ function App() {
     }
   }
 
-  const [abaCodigo,setAbaCodigo] = useState('gerar')
+  const [abaCodigo,setAbaCodigo] = useState('inicio')
+  const [vinculoPrevia,setVinculoPrevia] = useState(null)
+  const [voltarPreviaVinculo,setVoltarPreviaVinculo] = useState('salvos')
+  const [buscaVinculos,setBuscaVinculos] = useState('')
+  const [versaoVinculos,setVersaoVinculos] = useState(0)
   const clipboardPeca = useRef(null)
   const imagemDaArea = useRef(null)
   const clonarPeca = valor => valor == null ? valor : JSON.parse(JSON.stringify(valor))
@@ -1610,7 +1713,7 @@ function App() {
   function usarBmpPendente() {
     const imagem = previaBmpPendente.current
     if (!imagem?.complete || !imagem.naturalWidth) {
-      setRetorno('Aguarde a prévia do BMP carregar.')
+      setRetorno('Aguarde a prévia da imagem carregar.')
       return
     }
     try {
@@ -1634,33 +1737,52 @@ function App() {
     const chave = codigoBmp.trim()
     if (!arquivo || !chave || enviando) return
     try {
-      if (arquivo.size > LIMITE_BMP_BYTES) throw Error('BMP maior que 10 MB.')
+      if (arquivo.size > LIMITE_BMP_BYTES) throw Error('Imagem maior que 10 MB.')
       const bytes = new Uint8Array(await arquivo.arrayBuffer())
-      const partes = []
-      for (let i=0;i<bytes.length;i+=8192) partes.push(String.fromCharCode(...bytes.subarray(i,i+8192)))
-      const base64 = btoa(partes.join(''))
+      let base64, nome = arquivo.name
+      // Preserve existing supported monochrome files and convert other images locally.
+      const v = new DataView(bytes.buffer)
+      if (bytes.length >= 54 && v.getUint16(0,true) === 0x4d42 && v.getUint16(28,true) === 1 && v.getUint32(30,true) === 0) {
+        const w=v.getInt32(18,true),h=Math.abs(v.getInt32(22,true)),off=v.getUint32(10,true)
+        if(w<1||h<1||w>16384||h>240||off<54||off+Math.ceil(w/32)*4*h>bytes.length) throw Error('Imagem inválida ou acima de 16384 × 240 px.')
+        base64 = arrayBufferToBase64(bytes)
+      } else {
+        const url = URL.createObjectURL(arquivo)
+        try {
+          const im = new Image(); im.src=url; await im.decode()
+          const w=im.naturalWidth,h=im.naturalHeight
+          if(!w||!h||w*h>16000000)throw Error('Imagem inválida ou muito grande.')
+          if(w>16384||h>240)throw Error('Redimensione a imagem no Editor Universal para até 16384 × 240 px.')
+          const c=document.createElement('canvas');c.width=w;c.height=h
+          const ctx=c.getContext('2d');ctx.fillStyle='white';ctx.fillRect(0,0,w,h);ctx.drawImage(im,0,0)
+          const d=ctx.getImageData(0,0,w,h)
+          for(let i=0;i<d.data.length;i+=4){const p=.299*d.data[i]+.587*d.data[i+1]+.114*d.data[i+2]>=128?255:0;d.data.set([p,p,p,255],i)}
+          ctx.putImageData(d,0,0)
+          base64=arrayBufferToBase64(encodeIndustrialBmp(c))
+          nome=arquivo.name.replace(/\.[^.]+$/, '')+'.bmp'
+        } finally { URL.revokeObjectURL(url) }
+      }
       validarBmpBase64(base64)
       const catalogo = carregarCatalogoBmp()
       if (Object.hasOwn(catalogo,chave) && !window.confirm('Substituir o vínculo existente?')) return
-      salvarCatalogoBmp({...catalogo,[chave]:{nome:arquivo.name,base64}})
-      mostrarBmpCatalogo(arquivo.name,base64,chave)
-      setResultadoCodigoBmp('Vínculo salvo: '+chave+' → '+arquivo.name)
+      salvarCatalogoBmp({...catalogo,[chave]:{nome,base64}})
+      setVinculoPrevia({chave,nome,base64});setVersaoVinculos(v=>v+1)
+      setResultadoCodigoBmp('Vínculo salvo: '+chave+' → '+nomeImagemVisivel(nome))
     } catch (error) {setResultadoCodigoBmp(error.message)}
   }
 
-  function excluirVinculo() {
-    const chave = codigoBmp.trim()
-    const catalogo = carregarCatalogoBmp()
-    if (!chave || !Object.hasOwn(catalogo,chave)) {
-      setResultadoCodigoBmp('Nenhum vínculo salvo para esse código.')
-      return
+  function excluirVinculo(chave=codigoBmp.trim()) {
+    if(enviando)return false
+    const catalogo=carregarCatalogoBmp()
+    if(!chave||!Object.hasOwn(catalogo,chave)){
+      setResultadoCodigoBmp('Nenhum vínculo salvo para esse código.');return false
     }
-    if (!window.confirm('Excluir vínculo de '+chave+'?')) return
-    try {
-      delete catalogo[chave]
-      salvarCatalogoBmp(catalogo)
-      setResultadoCodigoBmp('Vínculo excluído.')
-    } catch(error) {setResultadoCodigoBmp(error.message)}
+    if(!window.confirm('Excluir vínculo de '+chave+'? O arquivo de origem será preservado.'))return false
+    try{
+      delete catalogo[chave];salvarCatalogoBmp(catalogo)
+      if(vinculoPrevia?.chave===chave)setVinculoPrevia(null)
+      setVersaoVinculos(v=>v+1);setResultadoCodigoBmp('Vínculo excluído.');return true
+    }catch(error){setResultadoCodigoBmp(error.message);return false}
   }
 
   function selecionarBmpCatalogo(event) {
@@ -1831,7 +1953,7 @@ function App() {
           <h2>ÁREA DE TRABALHO</h2>
           <div className="work-preview ct-composicao ct-area-fixa" style={{'--ct-escala': escalaVisual}}>
             {texto && <span {...arrasteDaPeca('texto')} className={ativo==='texto'?'ct-peca-ativa':''} style={{ ...formatacao.texto,...espacoPeca('texto'), touchAction:'pan-y', order: ordem.indexOf('texto'), flex: '0 0 auto', whiteSpace: 'pre' }}>{previaTexto(texto,formatacao.texto)}</span>}
-            {imagens.map(i=><img key={i.id} {...arrasteDaPeca(i.id)} tabIndex={0} className={imagemSelecionada===i.id?'ct-imagem-selecionada':'ct-imagem-selecionavel'} onFocus={()=>setImagemSelecionada(i.id)} src={previaResize(i)} alt={i.nome} style={{...espacoPeca(i.id),order:ordem.indexOf(i.id),touchAction:'pan-y',flexShrink:0,objectFit:'contain'}}/>)}
+            {imagens.map(i=><img key={i.id} {...arrasteDaPeca(i.id)} tabIndex={0} className={imagemSelecionada===i.id?'ct-imagem-selecionada':'ct-imagem-selecionavel'} onFocus={()=>setImagemSelecionada(i.id)} src={previaResize(i)} alt={nomeImagemVisivel(i.nome)} style={{...espacoPeca(i.id),order:ordem.indexOf(i.id),touchAction:'pan-y',flexShrink:0,objectFit:'contain'}}/>)}
             {preview && textoAdicional && <span {...arrasteDaPeca('adicional')} style={{ ...formatacao.adicional,...espacoPeca('adicional'),touchAction:'pan-y',order: ordem.indexOf('adicional'), flexShrink: 0, whiteSpace: 'pre'}}>{previaTexto(textoAdicional,formatacao.adicional)}</span>}
             {ordem.filter(textoLivre).map(id=>textosLivres[id] && <span key={id} {...arrasteDaPeca(id)} className={ativo===id?'ct-peca-ativa':''} style={{...formatacao[id],...espacoPeca(id),order:ordem.indexOf(id),whiteSpace:'pre',flexShrink:0,touchAction:'pan-y'}}>{previaTexto(textosLivres[id],formatacao[id])}</span>)}
             {ordem.map(id=>renderEspacador(id,ordem.indexOf(id)))}
@@ -1851,7 +1973,7 @@ function App() {
                   if(img){
                     const selecionado=ativo===id
                     return <span key={id} style={{position:'relative',display:'inline-flex',flex:'0 0 auto',alignSelf:'center',...espacoPeca(id),order:ordem.indexOf(id)*2}}>
-                      <img {...arrasteDaPeca(id)} tabIndex={0} className={selecionado?'ct-imagem-selecionada':'ct-imagem-selecionavel'} src={previaResize(img)} alt={img.nome} style={{touchAction:'pan-y'}}/>
+                      <img {...arrasteDaPeca(id)} tabIndex={0} className={selecionado?'ct-imagem-selecionada':'ct-imagem-selecionavel'} src={previaResize(img)} alt={nomeImagemVisivel(img.nome)} style={{touchAction:'pan-y'}}/>
                       {selecionado&&<button type="button" aria-label="Redimensionar proporcionalmente" title="Arraste para aumentar ou diminuir" onPointerDown={e=>iniciarResize(e,img)} onPointerMove={moverResize} onPointerUp={finalizarResize} onPointerCancel={e=>finalizarResize(e,true)} onLostPointerCapture={e=>finalizarResize(e,true)} onClick={e=>e.stopPropagation()} style={{position:'absolute',right:0,bottom:0,width:18,height:18,padding:0,margin:0,border:'1px solid white',borderRadius:3,background:'#1039d8',color:'white',fontSize:12,lineHeight:'16px',touchAction:'none',cursor:'nwse-resize',zIndex:2}}>↘</button>}
                     </span>
                   }
@@ -1891,28 +2013,24 @@ function App() {
           {enviando && <button className="btn stop" onClick={pararEnvio}>Parar envio</button>}
           <div className="progress-label">{enviando ? "ENVIANDO" : "AGUARDANDO ENVIO"} • {progresso}%</div><progress max="100" value={progresso} />
         </section>
-        <nav className="nav-grid">{[['texto','texto','TEXTO'],['variaveis','variaveis','VARIÁVEIS'],['codigos','codigos','CÓDIGOS'],['imagens','imagens','IMAGENS'],['icones','grid','ÍCONES'],['area','grid','ÁREA'],['trabalhos','folder','TRABALHOS'],['novo','novo','NOVO'],['mais','grid','MAIS'],['bluetooth','printer','DATADOR']].map(([id,icone,nome]) => <button key={id} className={'btn '+(painel===id?'selected':'')} disabled={enviando} onClick={()=>{if(id==='novo'){novoTrabalho();setPainel('texto');return}editarId.current=null;if(id==='imagens'){setPreviaUniversal(null);setProjetoUniversal(null);setEfeito('');setUniversalTab('image');return}if(id==='texto'||id==='variaveis'){flushSync(()=>setPainel('area'));if(id==='texto')abrirTextoNativo();else abrirNovaVariavel();return}setPainel(id)}}><Icon name={icone}/>{nome}</button>)}</nav>
-        {painel==='codigos' && <section className="content-section" style={{position:'fixed',inset:0,zIndex:9999,background:'white',overflowY:'auto',boxSizing:'border-box',padding:'max(64px, calc(env(safe-area-inset-top, 0px) + 12px)) 12px calc(env(safe-area-inset-bottom, 0px) + 12px)',paddingTop:'max(64px, calc(env(safe-area-inset-top, 0px) + 12px))'}}><h2 style={{color:'#1035cf',margin:'0 0 10px'}}>EDITOR DE CÓDIGOS PRO</h2>
-          <div className="edit-actions">
-            <button className="btn" onClick={()=>setAbaCodigo('gerar')}>Gerar</button>
-            <button className="btn" onClick={()=>setAbaCodigo('vincular')}>Vincular BMP</button>
-            <button className="btn" disabled={enviando||lendoCodigo} onClick={async()=>{
-              setLendoCodigo(true)
-              try {
-                const leitura=await CapacitorBarcodeScanner.scanBarcode({hint:CapacitorBarcodeScannerTypeHint.ALL,scanInstructions:'Aponte a câmera para um código de barras ou 2D'})
-                if (leitura?.ScanResult) {
-                  setTexto(leitura.ScanResult)
-                  setModo('text')
-                  setPainel('texto')
-                  setQr({etapa:'original', original:leitura.ScanResult})
-                }
-              } catch(error) {if(!/cancel/i.test(String(error.message||error)))setRetorno(String(error.message||error))}
-              finally {setLendoCodigo(false)}
-            }}>Leitor</button>
-            <button className="btn" onClick={()=>setAbaCodigo('salvos')}>Vínculos salvos</button>
-          </div>
-          <button className="btn btn-full" disabled={enviando||lendoCodigo} onClick={()=>setAbaCodigo('lc2d')}>LEITOR LUCENA CODE — LC2D</button>
-          {abaCodigo==='lc2d' ? <LeitorLC2D onBack={()=>setAbaCodigo('vincular')}/> : abaCodigo==='gerar' ? <GeradorCodigos onUse={inserirBitmapIcone} disabled={enviando} onBack={()=>setPainel('area')}
+        <nav className="nav-grid">{[['texto','texto','TEXTO'],['variaveis','variaveis','VARIÁVEIS'],['codigos','codigos','CÓDIGOS'],['imagens','imagens','IMAGENS'],['icones','grid','ÍCONES'],['area','grid','ÁREA'],['trabalhos','folder','TRABALHOS'],['novo','novo','NOVO'],['mais','grid','MAIS'],['bluetooth','printer','DATADOR']].map(([id,icone,nome]) => <button key={id} className={'btn '+(painel===id?'selected':'')} disabled={enviando} onClick={()=>{if(id==='novo'){novoTrabalho();setPainel('texto');return}if(id==='codigos'){setVinculoPrevia(null);setResultadoCodigoBmp('');setBuscaVinculos('');setAbaCodigo('inicio');setPainel('codigos');return}editarId.current=null;if(id==='imagens'){setPreviaUniversal(null);setProjetoUniversal(null);setEfeito('');setUniversalTab('image');return}if(id==='texto'||id==='variaveis'){flushSync(()=>setPainel('area'));if(id==='texto')abrirTextoNativo();else abrirNovaVariavel();return}setPainel(id)}}><Icon name={icone}/>{nome}</button>)}</nav>
+        {painel==='codigos' && <section className="content-section ct-codigos-pro" style={{position:'fixed',inset:0,zIndex:9999,background:'#f0f3fa',overflowY:'auto',boxSizing:'border-box',padding:'max(64px, calc(env(safe-area-inset-top, 0px) + 12px)) 12px calc(env(safe-area-inset-bottom, 0px) + 12px)'}}>
+          <style>{`.ct-codigos-pro .btn{background:#1236CE;color:white;border:0;border-radius:10px;min-height:46px;box-shadow:none;white-space:normal;min-width:0}.ct-codigos-pro .btn:disabled{opacity:.45}.ct-codigos-pro .btn svg{width:100%;height:100%}.ct-codigos-pro .ct-excluir{background:#b32626;color:white}.ct-codigos-pro .ct-inativo{opacity:.58}`}</style>
+          <div style={{width:'100%',maxWidth:700,margin:'0 auto',display:'flex',flexDirection:'column',gap:10}}>
+            <div role="heading" aria-level={2} style={{background:'#1236CE',color:'white',borderRadius:8,padding:'13px 8px',textAlign:'center',fontWeight:700,fontSize:18}}>
+              {abaCodigo==='inicio'?'CENTRAL DE CÓDIGOS PRO':abaCodigo==='gerar'?'GERADOR DE CÓDIGOS':abaCodigo==='leitor'?'LEITOR UNIVERSAL':abaCodigo==='salvos'?'VÍNCULOS SALVOS':abaCodigo==='previa'?'PRÉVIA DA IMAGEM':'VÍNCULOS DE IMAGENS'}
+            </div>
+            {abaCodigo==='inicio' && <>
+              <div style={{textAlign:'center',fontSize:14,color:'#163d91'}}>Escolha a ferramenta que deseja utilizar.</div>
+              {[['gerar','codigos','Gerador de Códigos','QR Code, códigos de barras e números'],['leitor','scan','Leitor Universal','Ler, organizar e utilizar o conteúdo'],['vincular','link','Vínculos de Imagens','Vincular, localizar e consultar imagens salvas']].map(([id,ico,titulo,descricao])=>
+                <button key={id} className="btn" disabled={enviando} onClick={()=>id==='leitor'?abrirLeitorUniversal():setAbaCodigo(id)} style={{display:'grid',gridTemplateColumns:'36px minmax(0,1fr) 36px',alignItems:'center',gap:5,textAlign:'center',borderRadius:12,minHeight:94,padding:10,width:'100%'}}>
+                  <span style={{display:'block',width:36,height:36}}><Icon name={ico}/></span>
+                  <span style={{minWidth:0,display:'flex',flexDirection:'column',gap:4}}><strong style={{fontSize:16}}>{titulo}</strong><span style={{fontSize:12,fontWeight:400,color:'white'}}>{descricao}</span></span>
+                  <span aria-hidden="true"/>
+                </button>)}
+              <button className="btn btn-full" onClick={()=>setPainel('area')}>VOLTAR</button>
+            </>}
+            {abaCodigo==='gerar' && <GeradorCodigos onUse={inserirBitmapIcone} disabled={enviando} onBack={()=>setAbaCodigo('inicio')}
             onCopy={(canvas,nome)=>{
               const copia=document.createElement('canvas')
               copia.width=canvas.width;copia.height=canvas.height
@@ -1921,29 +2039,80 @@ function App() {
               clipboardPeca.current={tipo:'imagem',imagem:{nome,base64:btoa(raw),preview:copia.toDataURL()},estilo:{}}
               setRetorno('Código copiado.')
               setPainel('area')
-            }}/> : abaCodigo==='salvos' ? <div>{Object.entries(carregarCatalogoBmp()).map(([chave,item])=><button key={chave} className="btn btn-full" onClick={()=>{setCodigoBmp(chave);setAbaCodigo('vincular');buscarCodigoBmp(chave)}}>{chave} → {item.nome}</button>)}{!Object.keys(carregarCatalogoBmp()).length&&<p>Nenhum vínculo salvo.</p>}</div> : <div style={{marginTop:16}}>
-            <strong>CÓDIGO DE BARRAS / QR CODE → BMP</strong>
-            <input aria-label="Código para vincular" placeholder="Leia ou digite o código" value={codigoBmp} onChange={e=>alterarCodigoBmp(e.target.value)} disabled={enviando}/>
-            <div className="edit-actions">
-              <button className="btn" disabled={enviando||lendoCodigo} onClick={lerCodigoBmp}>LER CÓDIGO</button>
-              <button className="btn" disabled={enviando} onClick={excluirVinculo}>EXCLUIR VÍNCULO</button>
-            </div>
-            <input ref={arquivoVinculo} type="file" accept=".bmp,image/bmp,image/x-ms-bmp" hidden onChange={salvarArquivoVinculado}/>
-            <button className="btn btn-full" disabled={enviando||lendoCodigo} onClick={()=>{
-              if(!codigoBmp.trim()){setResultadoCodigoBmp('Leia ou digite o código primeiro.');return}
-              arquivoVinculo.current?.click()
-            }}>VINCULAR BMP AO CÓDIGO</button>
-            <button className="btn btn-full" onClick={()=>buscarCodigoBmp()}>LOCALIZAR BMP</button><p role="status">{resultadoCodigoBmp}</p>
-          </div>}
-          {abaCodigo!=='gerar'&&abaCodigo!=='lc2d'&&<button className="btn btn-full" onClick={()=>setPainel('area')}>VOLTAR</button>}
+            }}/>}
+            {abaCodigo==='leitor' && <>
+              <div style={{display:'grid',gridTemplateColumns:'repeat(3,minmax(0,1fr))',gap:6}}>
+                {[['Câmera','camera',lerCameraUniversal],['Galeria','imagens',()=>leitorGaleria.current?.click()],['Arquivos','folder',()=>leitorArquivos.current?.click()]].map(([label,ico,acao])=>
+                  <button key={label} className="btn" disabled={enviando||lendoCodigo} onClick={acao} style={{minHeight:50,fontSize:12,padding:5}}>{label}</button>)}
+              </div>
+              <input ref={leitorGaleria} type="file" accept="image/*" hidden onChange={lerImagemUniversal}/>
+              <input ref={leitorArquivos} type="file" accept="image/*,.bmp,.png,.jpg,.jpeg,.webp" hidden onChange={lerImagemUniversal}/>
+              <div id="ctLeitorImagem" style={{position:'absolute',width:1,height:1,overflow:'hidden',visibility:'hidden',pointerEvents:'none'}} aria-hidden="true"/>
+              <p role="status" style={{fontSize:13,color:'#163d91',margin:0,overflowWrap:'anywhere'}}>{leituraStatus||(leituraOriginal===null?'Exemplo editável: digite, apague ou cole seu conteúdo.':'Conteúdo para impressão.')}</p>
+              <textarea ref={leitorCampo} aria-label="Conteúdo para impressão" placeholder="Digite ou cole o conteúdo" disabled={enviando||lendoCodigo} value={leituraTexto} onChange={e=>editarLeitura(e.target.value)} rows={7} style={{fontSize:16,width:'100%',minHeight:150,boxSizing:'border-box',border:'1px solid #b8c8da',borderRadius:8,padding:10,background:'white',resize:'vertical',color:'#222'}}/>
+              <div style={{display:'grid',gridTemplateColumns:'repeat(3,minmax(0,1fr))',gap:5}}>
+                <button className="btn" disabled={enviando||lendoCodigo||!leituraTexto} onClick={copiarLeitura}>Copiar</button>
+                <button className="btn" disabled={enviando||lendoCodigo} onClick={colarLeitura}>Colar</button>
+                <button className="btn" disabled={enviando||lendoCodigo} onClick={()=>editarLeitura('')}>Limpar</button>
+              </div>
+              <div style={{fontSize:14,color:'#163d91'}}>Organização para impressão</div>
+              <div style={{display:'grid',gridTemplateColumns:'repeat(4,minmax(0,1fr))',gap:5}}>
+                {[['original','Original'],['1','1 linha'],['2','2 linhas'],['3','3 linhas']].map(([id,label])=><button key={id} className={'btn '+(leituraModo===id?'':'ct-inativo')} aria-pressed={leituraModo===id} disabled={lendoCodigo||enviando} onClick={()=>mudarLinhasLeitor(id)} style={{fontSize:11,minHeight:46,padding:4}}>{label}</button>)}
+              </div>
+              <button className="btn btn-full" disabled={leituraOriginal===null||!leituraTexto.trim()||enviando||lendoCodigo} onClick={()=>inserirSimbolo(leituraTexto)}>USAR NA ÁREA DE TRABALHO</button>
+              <button className="btn btn-full" disabled={lendoCodigo} onClick={()=>setAbaCodigo('inicio')}>VOLTAR</button>
+            </>}
+            {abaCodigo==='vincular'&&<>
+              <input style={{width:'100%',boxSizing:'border-box',fontSize:16,minHeight:46}} aria-label="Código para vincular" placeholder="Leia ou digite o código" value={codigoBmp} onChange={e=>alterarCodigoBmp(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'&&!lendoCodigo){e.preventDefault();buscarCodigoBmp()}}} disabled={enviando||lendoCodigo}/>
+              <input ref={arquivoVinculo} type="file" accept="image/*,.bmp,.png,.jpg,.jpeg" hidden onChange={salvarArquivoVinculado}/>
+              <button className="btn btn-full" disabled={enviando||lendoCodigo} onClick={lerCodigoBmp}>LER CÓDIGO</button>
+              <button className="btn btn-full" disabled={enviando||lendoCodigo} onClick={()=>{if(!codigoBmp.trim()){setResultadoCodigoBmp('Leia ou digite o código primeiro.');return}arquivoVinculo.current?.click()}}>VINCULAR IMAGEM</button>
+              <button className="btn btn-full" disabled={enviando||lendoCodigo} onClick={()=>buscarCodigoBmp()}>LOCALIZAR IMAGEM</button>
+              <button className="btn btn-full" disabled={lendoCodigo} onClick={()=>{setAbaCodigo('salvos');setBuscaVinculos('');setResultadoCodigoBmp('')}}>VÍNCULOS SALVOS</button>
+              <p role="status" style={{overflowWrap:'anywhere',color:'#163d91',margin:0,fontSize:13}}>{resultadoCodigoBmp||'Associe um código a uma imagem de impressão.'}</p>
+              <div style={{background:'white',border:'1px solid #cbd5e1',borderRadius:8,padding:10,textAlign:'center',minHeight:150}}>
+                {vinculoPrevia?.chave===codigoBmp.trim()&&<img src={'data:image/bmp;base64,'+vinculoPrevia.base64} alt="Imagem vinculada" style={{maxWidth:'100%',maxHeight:150,objectFit:'contain'}}/>}
+              </div>
+              <button className="btn btn-full ct-excluir" disabled={enviando||lendoCodigo} onClick={()=>excluirVinculo()}>EXCLUIR VÍNCULO</button>
+              <button className="btn btn-full" disabled={!vinculoPrevia||vinculoPrevia.chave!==codigoBmp.trim()||enviando||lendoCodigo} onClick={usarVinculoNaArea}>USAR NA ÁREA DE TRABALHO</button>
+              <button className="btn btn-full" disabled={lendoCodigo} onClick={()=>setAbaCodigo('inicio')}>VOLTAR</button>
+            </>}
+            {abaCodigo==='salvos'&&<>
+              <input style={{width:'100%',boxSizing:'border-box',fontSize:16,minHeight:46}} aria-label="Pesquisar vínculo" placeholder="Pesquisar código ou nome da imagem" value={buscaVinculos} onChange={e=>setBuscaVinculos(e.target.value)}/>
+              <div key={versaoVinculos} style={{display:'flex',flexDirection:'column',gap:8}}>
+                {Object.entries(carregarCatalogoBmp()).sort(([a],[b])=>a.localeCompare(b)).filter(([chave,item])=>(chave+' '+nomeImagemVisivel(item.nome)).toLowerCase().includes(buscaVinculos.trim().toLowerCase())).map(([chave,item])=>
+                  <div key={chave} style={{background:'white',border:'1px solid #d9e1ef',borderRadius:8,padding:10}}>
+                    <p style={{overflowWrap:'anywhere',fontSize:14,color:'#333',margin:'0 0 8px'}}>{chave} → {nomeImagemVisivel(item.nome)}</p>
+                    <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:6}}>
+                      <button className="btn" disabled={enviando} onClick={()=>abrirPreviaVinculo(chave)}>ABRIR</button>
+                      <button className="btn ct-excluir" disabled={enviando} onClick={()=>excluirVinculo(chave)}>EXCLUIR</button>
+                    </div>
+                  </div>)}
+                {!Object.keys(carregarCatalogoBmp()).length&&<p>Nenhum vínculo salvo.</p>}
+              </div>
+              <p role="status" style={{margin:0,color:'#163d91',overflowWrap:'anywhere'}}>{resultadoCodigoBmp}</p>
+              <button className="btn btn-full" onClick={()=>{setResultadoCodigoBmp('');setAbaCodigo('vincular')}}>VOLTAR</button>
+            </>}
+            {abaCodigo==='previa'&&vinculoPrevia&&<>
+              <p style={{overflowWrap:'anywhere',fontSize:14,margin:0}}>{vinculoPrevia.chave} → {nomeImagemVisivel(vinculoPrevia.nome)}</p>
+              <div style={{background:'white',borderRadius:8,padding:10,textAlign:'center',minHeight:180}}>
+                <img src={'data:image/bmp;base64,'+vinculoPrevia.base64} alt="Prévia da imagem vinculada" style={{maxWidth:'100%',maxHeight:'40vh',objectFit:'contain'}}/>
+              </div>
+              <p role="status" style={{margin:0,color:'#163d91',overflowWrap:'anywhere'}}>{resultadoCodigoBmp}</p>
+              <button className="btn btn-full" disabled={enviando} onClick={usarVinculoNaArea}>USAR NA ÁREA DE TRABALHO</button>
+              <button className="btn btn-full ct-excluir" disabled={enviando} onClick={()=>{if(excluirVinculo(vinculoPrevia.chave))setAbaCodigo(voltarPreviaVinculo)}}>EXCLUIR VÍNCULO</button>
+              <button className="btn btn-full" onClick={()=>{setVinculoPrevia(null);setResultadoCodigoBmp('');setAbaCodigo(voltarPreviaVinculo)}}>VOLTAR</button>
+            </>}
+            <footer className="ct-credit" style={{textAlign:'center'}}>Desenvolvido por Cássio Lucena • CEO Lucenaart</footer>
+          </div>
         </section>}
         {painel==='imagens' && <section className="content-section">
           <input ref={bmpCatalogoRef} type="file" accept=".bmp,image/bmp,image/x-ms-bmp"
             disabled={enviando} onChange={selecionarBmpCatalogo} hidden/>
-          {bmpPendente && <div className="modal-overlay"><div className="variable-modal" role="dialog" aria-label="Prévia do BMP">
-            <h2>{bmpPendente.nome}</h2>
+          {bmpPendente && <div className="modal-overlay"><div className="variable-modal" role="dialog" aria-label="Prévia da imagem">
+            <h2>{nomeImagemVisivel(bmpPendente.nome)}</h2>
             <img ref={previaBmpPendente} src={`data:image/bmp;base64,${bmpPendente.base64}`}
-              alt="Prévia do BMP selecionado" style={{maxWidth:'100%',maxHeight:'45vh',objectFit:'contain'}} />
+              alt="Prévia da imagem selecionada" style={{maxWidth:'100%',maxHeight:'45vh',objectFit:'contain'}} />
             <button className="btn btn-full" disabled={enviando} onClick={usarBmpPendente}>USAR NA ÁREA DE TRABALHO</button>
             <button className="btn btn-full" onClick={()=>setBmpPendente(null)}>FECHAR</button>
             <footer className="ct-credit">Desenvolvido por Cássio Lucena • CEO Lucenaart</footer>
@@ -2007,13 +2176,12 @@ function App() {
         {painel==='mais' && (        <section className="log-section">
           <style>{`.more-tools svg{width:23px;height:23px;align-self:center;flex-shrink:0}.more-tools button{white-space:normal;min-width:0}.more-tools>div>button{width:100%;background:transparent;border:0;box-shadow:none;margin:0;font-size:11px}`}</style><h2 style={{fontSize:16,margin:'4px 0 10px',color:'#1035cf'}}>MAIS</h2>
           <div className="more-tools" style={{display:'grid',gridTemplateColumns:'repeat(2,minmax(0,1fr))',gap:8}}>
-            <button className="btn" style={moreButton} onClick={()=>setExtraMenu('links')}><Icon name="link"/>VÍNCULOS SALVOS</button>
+            <button className="btn" style={moreButton} onClick={()=>{setExtraMenu('');setVinculoPrevia(null);setBuscaVinculos('');setResultadoCodigoBmp('');setAbaCodigo('salvos');setPainel('codigos')}}><Icon name="link"/>VÍNCULOS SALVOS</button>
             <div style={{display:'flex',flexDirection:'column',justifyContent:'center',background:'linear-gradient(#244ce8,#1035cf)',borderRadius:7,color:'white',minWidth:0}}><Icon name="printer"/><TesteImpressao onBitmap={bitmapIndustrial} disabled={enviando}/></div>
             <button className="btn" style={moreButton} onClick={()=>setDetalhesEnvioAberto(true)}><Icon name="list"/>DETALHES DO ENVIO</button>
             <button className="btn" style={moreButton} onClick={()=>setExtraMenu('tech')}><Icon name="settings"/>FERRAMENTAS TÉCNICAS</button>
           </div>
           {extraMenu==='tech'&&<FerramentasTecnicas disabled={enviando||releOcupado||buscandoCT} onBack={()=>setExtraMenu('')} onRelay={()=>{setExtraMenu('');imprimirPeloRele()}} onBitmap={(c,n)=>{setExtraMenu('');bitmapIndustrial(c,n)}}/>}
-          {extraMenu==='links'&&<div className="modal-overlay"><div className="variable-modal effect-modal"><h2>{extraMenu==='links'?'VÍNCULOS SALVOS':'DETALHES DO ENVIO'}</h2>{extraMenu==='links'?<>{Object.entries(carregarCatalogoBmp()).length===0&&<p>Nenhum vínculo salvo.</p>}{Object.entries(carregarCatalogoBmp()).map(([key,r])=><div key={key}><p>{key} → {r.nome}</p><button className="btn" disabled={enviando} onClick={()=>{mostrarBmpCatalogo(r.nome,r.base64,key);setExtraMenu('');setPainel('area')}}>ABRIR</button><button className="btn" disabled={enviando} onClick={()=>{if(window.confirm('Excluir vínculo?')){const c=carregarCatalogoBmp();delete c[key];salvarCatalogoBmp(c);setExtraMenu('');}}}>EXCLUIR</button></div>)}</>:<div className="result-box" style={{whiteSpace:'pre-wrap'}}>{status} · {progresso}%<p>{retorno}</p></div>}<button className="btn btn-full" onClick={()=>setExtraMenu('')}>VOLTAR</button><footer className="ct-credit">Desenvolvido por Cássio Lucena • CEO Lucenaart</footer></div></div>}
         </section>)}
         {painel!=='mais' && <div className="result-box" role="status">{retorno}</div>}
       </main>
@@ -2031,34 +2199,6 @@ function App() {
         <footer className="ct-credit">Desenvolvido por Cássio Lucena • CEO Lucenaart</footer>
       </div></div>}
 
-      {qr && <div className="modal-overlay">
-        <section className="variable-modal" role="dialog" aria-modal="true" aria-label="Leitura universal" style={{padding:16,maxHeight:'80dvh',overflowY:'auto',gap:8}}>
-          {qr.etapa === 'original' && <>
-            <h2>LEITURA UNIVERSAL</h2><p>Conteúdo original</p>
-            <pre style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere',maxHeight:'32dvh',overflowY:'auto'}}>{qr.original}</pre>
-            <p>Deseja organizar para impressão?</p>
-            <button className="btn" onClick={()=>setQr(null)}>MANTER ORIGINAL</button>
-            <button className="btn" onClick={()=>setQr({...qr,etapa:'linhas'})}>ORGANIZAR</button>
-          </>}
-          {qr.etapa === 'linhas' && <>
-            <h2>ORGANIZAR PARA IMPRESSÃO</h2>
-            {[1,2,3].map(n=><button className="btn" key={n} onClick={()=>revisarQr(n)}>{n} {n===1?'linha':'linhas'}</button>)}
-            <button className="btn" onClick={()=>setQr(null)}>CANCELAR</button>
-          </>}
-          {qr.etapa === 'revisar' && <>
-            <h2>REVISAR TEXTO · {qr.linhas} {qr.linhas===1?'LINHA':'LINHAS'}</h2>
-            <textarea aria-label="Texto para impressão" rows={4} wrap="off" value={qr.texto} onChange={e=>setQr({...qr,texto:e.target.value})}/>
-            <button className="btn" onClick={()=>setQr(null)}>MANTER ORIGINAL</button>
-            <button className="btn" onClick={() => {
-              setTexto(qr.texto)
-              setModo('text')
-              setPainel('texto')
-              setQr(null)
-            }}>USAR NO EDITOR</button>
-          </>}
-          <footer className="ct-credit">Desenvolvido por Cássio Lucena • CEO Lucenaart</footer>
-        </section>
-      </div>}
       {edicaoTexto && !editorAberto && <div className="modal-overlay"><div className="variable-modal effect-modal" role="dialog" aria-modal="true" aria-label="Editar texto" style={{width:'min(94vw,520px)',maxHeight:'90dvh',overflowY:'auto'}}>
         <h2>{edicaoTexto.variavel?'EDITOR DE VARIÁVEIS':'EDITAR TEXTO'}</h2>
         <div style={{height:'clamp(120px,24dvh,230px)',background:'#eff2fa',border:'1px solid #b8c8da',overflow:'auto',display:'flex',alignItems:'center'}}><pre style={{margin:'auto',padding:8,whiteSpace:'pre',fontFamily:'Arial',fontSize:16*zoomTexto/100,color:'#111'}}>{edicaoTexto.valor}</pre></div>
@@ -2066,7 +2206,7 @@ function App() {
         {edicaoTexto.variavel && <button className="btn btn-full" onClick={()=>{setEtapaVariavel({tipo:'menu'});setEditorAberto(true)}}>DADOS VARIÁVEIS</button>}
         <label>Zoom da prévia <span style={{float:'right'}}>{zoomTexto}%</span><input style={{width:'100%'}} type="range" min="50" max="300" step="10" value={zoomTexto} onChange={e=>setZoomTexto(Number(e.target.value))}/></label>
         <div style={{display:'grid',gridTemplateColumns:'repeat(3,1fr)',gap:5}}>{['−','ZERAR','+'].map((v,i)=><button key={v} className="btn" onClick={()=>setZoomTexto(z=>i===1?100:Math.max(50,Math.min(300,z+(i===0?-10:10))))}>{v}</button>)}</div>
-        <p style={{fontSize:11,color:'#31577e',margin:'12px 0'}}>{edicaoTexto.variavel?'Dados variáveis':'Texto normal'}: envio nativo, sem conversão para BMP.</p>
+        <p style={{fontSize:11,color:'#31577e',margin:'12px 0'}}>{edicaoTexto.variavel?'Dados variáveis':'Texto normal'}: envio nativo, sem conversão para imagem.</p>
         <div style={{display:'grid',gridTemplateColumns:'repeat(2,1fr)',gap:5}}>
           <button className="btn" disabled={!historicoTexto.past.length} onClick={()=>historicoNormal(false)}>↶ Desfazer</button><button className="btn" disabled={!historicoTexto.future.length} onClick={()=>historicoNormal(true)}>↷ Refazer</button>
           <button className="btn" onClick={()=>setZoomTexto(100)}>↻ Restaurar ajustes</button><button className="btn" onClick={()=>mudarTextoNormal('')}>× Limpar tudo</button>
