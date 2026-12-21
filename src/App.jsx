@@ -23,6 +23,7 @@ const sleep = (ms) => new Promise(resolve => setTimeout(resolve, ms))
 const iconPaths = {"save": "M4 3h14l3 3v15H3V3h1 M7 3v7h10V3 M7 21v-8h10v8", "folder": "M3 6h7l2 3h9v11H3z", "send": "M3 10l18-7-7 18-4-8z M10 13L21 3", "trash": "M4 6h16 M9 6V3h6v3 M6 6l1 15h10l1-15 M10 10v7 M14 10v7", "texto": "M5 5h14 M12 5v14 M8 19h8 M5 5v3 M19 5v3", "variaveis": "M9 3H7l-1 7-3 2 3 2 1 7h2 M15 3h2l1 7 3 2-3 2-1 7h-2", "codigos": "M3 4v16 M6 4v16 M10 4v16 M12 4v16 M16 4v16 M21 4v16", "imagens": "M3 3h18v18H3z M3 17l6-6 4 4 3-3 5 5 M7 7h2v2H7z", "grid": "M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z", "novo": "M5 3h10l4 4v7 M5 3v18h8 M15 3v5h4 M8 12h7 M18 15v8 M14 19h8", "printer": "M6 8V3h12v5 M6 17H3V8h18v9h-3 M6 14h12v7H6z M17 11h1"}
 Object.assign(iconPaths,{link:'M10 13l4-4 M8 16l-2 2a4 4 0 0 1-6-6l5-5a4 4 0 0 1 6 0 M16 8l2-2a4 4 0 0 1 6 6l-5 5a4 4 0 0 1-6 0',list:'M9 6h12 M9 12h12 M9 18h12 M3 6l1 1 2-2 M3 12l1 1 2-2 M3 18l1 1 2-2',settings:'M12 2v4 M12 18v4 M2 12h4 M18 12h4 M5 5l3 3 M16 16l3 3 M5 19l3-3 M16 8l3-3 M12 8a4 4 0 1 0 0 8a4 4 0 1 0 0-8'});
 Object.assign(iconPaths,{scan:'M3 8V3h5m8 0h5v5m0 8v5h-5M8 21H3v-5M7 8v8m3-8v8m4-8v8m3-8v8',camera:'M3 7h4l2-3h6l2 3h4v14H3z M12 10a4 4 0 1 0 0 8a4 4 0 1 0 0-8'})
+const ctIOSLayout = typeof navigator !== 'undefined' && (/iPhone|iPod|iPad/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1));
 const moreButton={display:'flex',flexDirection:'column',alignItems:'center',justifyContent:'center',gap:5,minHeight:72,width:'100%',minWidth:0,borderRadius:7,whiteSpace:'normal',fontSize:11,lineHeight:1.15,padding:'6px 3px',background:'linear-gradient(#244ce8,#1035cf)'};
 function Icon({name}) { return <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d={iconPaths[name] || iconPaths.grid}/></svg> }
 
@@ -1920,7 +1921,20 @@ function App() {
   }
 
   return (
-    <div className="app-shell">
+    <div className={`app-shell${ctIOSLayout ? ' ct-ios-layout' : ''}`}>
+      <style>{`
+        .app-shell.ct-ios-layout {box-sizing:border-box;min-width:0;max-width:100%;-webkit-text-size-adjust:100%;text-size-adjust:100%;padding-top:max(0px,env(safe-area-inset-top,0px))!important;padding-bottom:max(0px,env(safe-area-inset-bottom,0px))!important}
+        @media (orientation:portrait) {
+          .app-shell.ct-ios-layout {padding-top:max(54px,env(safe-area-inset-top,0px))!important;padding-bottom:max(22px,env(safe-area-inset-bottom,0px))!important}
+        }
+        .app-shell.ct-ios-layout .workspace,.app-shell.ct-ios-layout .work-area {min-width:0;box-sizing:border-box;max-width:100%}
+        .app-shell.ct-ios-layout .work-preview {box-sizing:border-box;max-width:100%;min-width:0}
+        .app-shell.ct-ios-layout .work-actions,.app-shell.ct-ios-layout .nav-grid {display:grid!important;gap:5px!important;min-width:0;max-width:100%}
+        .app-shell.ct-ios-layout .work-actions {grid-template-columns:repeat(4,minmax(0,1fr))!important}
+        .app-shell.ct-ios-layout .nav-grid {grid-template-columns:repeat(5,minmax(0,1fr))!important}
+        .app-shell.ct-ios-layout .work-actions>.btn,.app-shell.ct-ios-layout .nav-grid>.btn {box-sizing:border-box;width:100%!important;min-width:0!important;margin:0!important;padding:5px 2px!important;min-height:48px!important;white-space:normal!important;line-height:1.15!important;font-size:10px!important;display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;gap:4px!important}
+        .app-shell.ct-ios-layout .work-actions>.btn svg,.app-shell.ct-ios-layout .nav-grid>.btn svg {width:22px!important;height:22px!important;flex:none}
+      `}</style>
       <header className="topbar">
         <img className="brand-logo" src="/logo-lucenaart.jpg" alt="Lucenaart do Brasil"
           onError={e => { e.currentTarget.style.display = 'none'; e.currentTarget.nextElementSibling.hidden = false }} />
@@ -2163,7 +2177,10 @@ function App() {
           </div>
         </section></>)}
         {painel==='mais' && (        <section className="log-section">
-          <style>{`.more-tools svg{width:23px;height:23px;align-self:center;flex-shrink:0}.more-tools button{white-space:normal;min-width:0}.more-tools>div>button{width:100%;background:transparent;border:0;box-shadow:none;margin:0;padding:5px 1px;font-size:11px;line-height:1.15;white-space:normal;min-height:0}`}</style><h2 style={{fontSize:16,margin:'4px 0 10px',color:'#1035cf'}}>MAIS</h2>
+          <style>{`.app-shell .more-tools{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;grid-auto-flow:row!important;gap:6px!important;align-items:stretch!important;width:100%!important;min-width:0!important;max-width:100%!important;box-sizing:border-box}
+          .app-shell .more-tools>button,.app-shell .more-tools>div{grid-column:auto!important;box-sizing:border-box;min-width:0!important;max-width:100%!important;width:100%!important;min-height:72px!important;margin:0!important;padding:6px 3px!important;border-radius:7px!important;display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;gap:5px!important;text-align:center!important;white-space:normal!important;font-size:11px!important;line-height:1.15!important;overflow-wrap:normal;color:white!important}
+          .app-shell .more-tools svg{width:23px!important;height:23px!important;align-self:center;flex-shrink:0}
+          .app-shell .more-tools>div>button{width:100%!important;min-width:0!important;max-width:100%!important;color:white!important;background:transparent!important;border:0!important;box-shadow:none!important;margin:0!important;padding:0!important;font-size:11px!important;line-height:1.15!important;white-space:normal!important;min-height:0!important;text-align:center!important}`}</style><h2 style={{fontSize:16,margin:'4px 0 10px',color:'#1035cf'}}>MAIS</h2>
           <div className="more-tools" style={{display:'grid',gridTemplateColumns:'repeat(3,minmax(0,1fr))',gap:6,alignItems:'stretch'}}>
             <button className="btn" style={moreButton} onClick={()=>{setVinculoPrevia(null);setBuscaVinculos('');setResultadoCodigoBmp('');setAbaCodigo('salvos');setPainel('codigos')}}><Icon name="link"/>VÍNCULOS SALVOS</button>
             <div style={{display:'flex',flexDirection:'column',justifyContent:'center',background:'linear-gradient(#244ce8,#1035cf)',borderRadius:7,color:'white',minWidth:0,minHeight:72,padding:'6px 3px',boxSizing:'border-box'}}><Icon name="printer"/><TesteImpressao onBitmap={bitmapIndustrial} disabled={enviando}/></div>

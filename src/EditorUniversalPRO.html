@@ -5170,6 +5170,8 @@ function syncFx(){if(fxPanel.hidden)return;fxNeg.setAttribute('aria-pressed',Str
        const send=(type,extra={})=>android?window.CTAndroid.receive(JSON.stringify({type,...extra,editable:extra.editableImage||null})):window.parent.postMessage({ctUniversal:true,type,...extra},'*');
        let applied=false,started=false;
        document.documentElement.classList.add('ctMobileHost');
+       // Somente o visual do host iOS; a ponte BLE/Android permanece inalterada.
+       if(!android && (/iPhone|iPod|iPad/i.test(navigator.userAgent) || (navigator.platform==='MacIntel' && navigator.maxTouchPoints>1))) document.documentElement.classList.add('ctIOSHost');
        window.addEventListener('message',async e=>{
          if(e.source!==window.parent||e.data?.ctUniversalStart!==true||started)return;
          started=true;
@@ -5741,8 +5743,23 @@ function syncFx(){if(fxPanel.hidden)return;fxNeg.setAttribute('aria-pressed',Str
 <style id="ct-ios-final-safe-area">
 html.ctMobileHost #ctTextPro[open]{padding-top:max(8px,env(safe-area-inset-top,0px))!important;padding-bottom:max(8px,env(safe-area-inset-bottom,0px))!important}
 html.ctMobileHost #ctTextPro[open]>h2{flex-shrink:0}
-#ctMoreAndroid .ctMoreMenu{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
-#ctMoreAndroid .ctMoreMenu>button{padding:6px 3px;font-size:11px;white-space:normal;overflow-wrap:anywhere}
+/* iPhone: o iframe pode informar safe-area zero. A margem reserva espaço para a Dynamic Island.
+   A especificidade também supera o padding:8px das regras condicionais do editor. */
+html.ctMobileHost.ctIOSHost { -webkit-text-size-adjust:100%; text-size-adjust:100%; --ct-ios-editor-top:8px; --ct-ios-editor-bottom:8px; }
+@media (orientation:portrait) {
+    html.ctMobileHost.ctIOSHost { --ct-ios-editor-top:60px; --ct-ios-editor-bottom:26px; }
+}
+html.ctMobileHost.ctIOSHost #ctTextPro#ctTextPro[open]{
+    inset:0!important;width:100%!important;max-width:100%!important;height:100%!important;max-height:100%!important;
+    margin:0!important;border:0!important;border-radius:0!important;box-sizing:border-box!important;
+    padding:max(var(--ct-ios-editor-top),env(safe-area-inset-top,0px)) max(8px,env(safe-area-inset-right,0px)) max(var(--ct-ios-editor-bottom),env(safe-area-inset-bottom,0px)) max(8px,env(safe-area-inset-left,0px))!important;
+}
+html.ctMobileHost.ctIOSHost #ctTextPro[open]>h2{display:block!important;flex:0 0 auto!important;min-height:22px;line-height:22px!important;margin:0!important;font-size:17px!important;color:#173bd4;text-align:center}
+html.ctMobileHost.ctIOSHost #ctTextPro #proFixedScroll{min-height:0!important;min-width:0!important}
+html.ctMobileHost.ctIOSHost #ctTextPro #proFixedFooter{flex-shrink:0!important}
+html.ctMobileHost.ctIOSHost #ctTextPro #upCats{min-width:0!important;max-width:100%!important;overflow-x:auto!important}
+#ctMoreAndroid .ctMoreMenu{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:6px!important}
+#ctMoreAndroid .ctMoreMenu>button{box-sizing:border-box;min-width:0!important;width:100%!important;min-height:72px!important;padding:6px 3px!important;font-size:11px!important;line-height:1.15!important;white-space:normal!important;overflow-wrap:normal;text-align:center}
 </style>
 </body>
 </html>
