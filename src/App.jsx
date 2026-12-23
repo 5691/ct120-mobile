@@ -130,12 +130,12 @@ function MedidorEnvio({medicaoRef}) {
     <div style={{fontSize:13,lineHeight:1.7}}>
       <div>Velocidade útil: {r.taxaUtil===null?'—':fmt(r.taxaUtil)+' KiB/s'}</div>
       <div>Dados úteis (arquivo/texto): {m.dadosUteis} B</div>
-      <div>Dados enviados (JSON): {m.bytesEnviados} B</div>
+      <div>Dados enviados: {m.bytesEnviados} B</div>
       <div>Dados confirmados (ACK): {m.bytesConfirmados} B</div>
       <div>Pacotes enviados: {m.pacotesEnviados} / {m.total}</div>
       <div>Pacotes confirmados: {m.pacotesConfirmados} / {m.total}</div>
       <div>MTU negociado: {m.mtu===null?'Indisponível':m.mtu+' B'}</div>
-      <div>Modo: {m.turbo?'TURBO':'Compatível'} • Limite JSON: {m.limite} B</div>
+      <div>Modo: {m.turbo?'TURBO':'Compatível'} • Limite de envio: {m.limite} B</div>
       <div>Intervalo após ACK: {m.intervalo} ms</div>
       <div>Escrita BLE: {m.semResposta?'Sem resposta ATT + ACK CT120':'Com resposta ATT + ACK CT120'}</div>
       <div>Tentativas: {m.tentativas} • Reenvios: {m.repeticoes}</div>
@@ -1719,6 +1719,48 @@ function App() {
     }
   }
 
+  const entradaCatalogo=useRef(null)
+  async function importarCatalogo(ev){
+    const file=ev.target.files?.[0]
+    ev.target.value=''
+    if(!file)return
+    try{
+      const erro=Error('Catálogo inválido ou incompatível. Nenhum vínculo foi alterado.')
+      if(file.size>12*1024*1024)throw erro
+      const dados=JSON.parse(await file.text())
+      if(!dados||typeof dados!=='object'||Array.isArray(dados))throw erro
+      const itens=Object.entries(dados)
+      if(!itens.length)throw erro
+      const novos=Object.create(null)
+      for(const [codigo,item] of itens){
+        if(!codigo.trim()||codigo!==codigo.trim()||typeof item?.nome!=='string'||typeof item.base64!=='string')throw erro
+        const bytes=validarBmpBase64(item.base64),v=new DataView(bytes.buffer)
+        const w=v.getInt32(18,true),h=Math.abs(v.getInt32(22,true)),off=v.getUint32(10,true)
+        if(w<1||w>16384||h<1||h>240||off<62||v.getUint16(28,true)!==1||v.getUint32(30,true)!==0||off+Math.ceil(w/32)*4*h>bytes.length)throw erro
+        novos[codigo]={nome:item.nome,base64:item.base64}
+      }
+      const atual=carregarCatalogoBmp()
+      const repetidos=itens.filter(([k])=>Object.hasOwn(atual,k)).length
+      if(repetidos&&!confirm('Substituir '+repetidos+' vínculo(s) existente(s)?'))return
+      salvarCatalogoBmp({...atual,...novos})
+      setVinculoPrevia(null);setBuscaVinculos('');setVersaoVinculos(v=>v+1)
+      setResultadoCodigoBmp(itens.length+' vínculo(s) importado(s).')
+    }catch(err){setResultadoCodigoBmp(err.name==='QuotaExceededError'?'Espaço insuficiente para salvar o catálogo.':'Não foi possível importar. Verifique o catálogo.')}
+  }
+  async function exportarCatalogo(){
+    try{
+      const dados=carregarCatalogoBmp()
+      if(!Object.keys(dados).length)return setResultadoCodigoBmp('Nenhum vínculo para exportar.')
+      const file=new File([JSON.stringify(dados)],'catalogo_lucenaart.json',{type:'application/json'})
+      if(navigator.share&&(!navigator.canShare||navigator.canShare({files:[file]})))await navigator.share({files:[file]})
+      else{
+        if(/iPhone|iPad|iPod/.test(navigator.userAgent))throw Error()
+        const link=document.createElement('a');link.href=URL.createObjectURL(file);link.download=file.name;link.click()
+        setTimeout(()=>URL.revokeObjectURL(link.href),30000)
+      }
+    }catch(err){if(err.name!=='AbortError')setResultadoCodigoBmp('Não foi possível compartilhar o catálogo neste dispositivo.')}
+  }
+
   const arquivoVinculo = useRef(null)
 
   async function salvarArquivoVinculado(event) {
@@ -1727,24 +1769,25 @@ function App() {
     const chave = codigoBmp.trim()
     if (!arquivo || !chave || enviando) return
     try {
-      if (arquivo.size > LIMITE_BMP_BYTES) throw Error('Imagem maior que 10 MB.')
-      const bytes = new Uint8Array(await arquivo.arrayBuffer())
-      let base64, nome = arquivo.name
-      // Preserve existing supported monochrome files and convert other images locally.
-      const v = new DataView(bytes.buffer)
-      if (bytes.length >= 54 && v.getUint16(0,true) === 0x4d42 && v.getUint16(28,true) === 1 && v.getUint32(30,true) === 0) {
-        const w=v.getInt32(18,true),h=Math.abs(v.getInt32(22,true)),off=v.getUint32(10,true)
-        if(w<1||h<1||w>16384||h>240||off<54||off+Math.ceil(w/32)*4*h>bytes.length) throw Error('Imagem inválida ou acima de 16384 × 240 px.')
-        base64 = arrayBufferToBase64(bytes)
+      if (arquivo.size > 40*1024*1024) throw Error('Escolha uma foto de até 40 MB.')
+      const head=new DataView(await arquivo.slice(0,54).arrayBuffer())
+      const mono=head.byteLength===54 && head.getUint16(0,true)===0x4d42 && head.getUint16(28,true)===1 && !head.getUint32(30,true)
+      const largura=mono && head.getInt32(18,true), altura=mono && Math.abs(head.getInt32(22,true))
+      let base64, nome=arquivo.name
+      if(mono && largura>0 && largura<=16384 && altura>0 && altura<=240 && arquivo.size<=LIMITE_BMP_BYTES){
+        const off=head.getUint32(10,true)
+        if(off<54||off+Math.ceil(largura/32)*4*altura>arquivo.size) throw Error('Imagem incompleta.')
+        base64=arrayBufferToBase64(await arquivo.arrayBuffer())
       } else {
-        const url = URL.createObjectURL(arquivo)
+        const url=URL.createObjectURL(arquivo)
         try {
-          const im = new Image(); im.src=url; await im.decode()
-          const w=im.naturalWidth,h=im.naturalHeight
-          if(!w||!h||w*h>16000000)throw Error('Imagem inválida ou muito grande.')
-          if(w>16384||h>240)throw Error('Redimensione a imagem no Editor Universal para até 16384 × 240 px.')
+          const im=new Image()
+          await new Promise((ok,fail)=>{im.onload=ok;im.onerror=()=>fail(Error('Não foi possível abrir a foto. Escolha outra imagem.'));im.src=url})
+          const scale=Math.min(1,16384/im.naturalWidth,240/im.naturalHeight)
+          const w=Math.max(1,Math.round(im.naturalWidth*scale)),h=Math.max(1,Math.round(im.naturalHeight*scale))
           const c=document.createElement('canvas');c.width=w;c.height=h
-          const ctx=c.getContext('2d');ctx.fillStyle='white';ctx.fillRect(0,0,w,h);ctx.drawImage(im,0,0)
+          const ctx=c.getContext('2d');ctx.fillStyle='white';ctx.fillRect(0,0,w,h)
+          ctx.imageSmoothingQuality='high';ctx.drawImage(im,0,0,w,h)
           const d=ctx.getImageData(0,0,w,h)
           for(let i=0;i<d.data.length;i+=4){const p=.299*d.data[i]+.587*d.data[i+1]+.114*d.data[i+2]>=128?255:0;d.data.set([p,p,p,255],i)}
           ctx.putImageData(d,0,0)
@@ -2017,8 +2060,17 @@ function App() {
           <div className="progress-label">{enviando ? "ENVIANDO" : "AGUARDANDO ENVIO"} • {progresso}%</div><progress max="100" value={progresso} />
         </section>
         <nav className="nav-grid">{[['texto','texto','TEXTO'],['variaveis','variaveis','VARIÁVEIS'],['codigos','codigos','CÓDIGOS'],['imagens','imagens','IMAGENS'],['icones','grid','ÍCONES'],['area','grid','ÁREA'],['trabalhos','folder','TRABALHOS'],['novo','novo','NOVO'],['mais','grid','MAIS'],['bluetooth','printer','DATADOR']].map(([id,icone,nome]) => <button key={id} className={'btn '+(painel===id?'selected':'')} disabled={enviando} onClick={()=>{if(id==='novo'){novoTrabalho();setPainel('texto');return}if(id==='codigos'){setVinculoPrevia(null);setResultadoCodigoBmp('');setBuscaVinculos('');setAbaCodigo('inicio');setPainel('codigos');return}editarId.current=null;if(id==='imagens'){setPreviaUniversal(null);setProjetoUniversal(null);setEfeito('');setUniversalTab('image');return}if(id==='texto'||id==='variaveis'){flushSync(()=>setPainel('area'));if(id==='texto')abrirTextoNativo();else abrirNovaVariavel();return}setPainel(id)}}><Icon name={icone}/>{nome}</button>)}</nav>
-        {painel==='codigos' && <section className="content-section ct-codigos-pro" style={{position:'fixed',inset:0,zIndex:9999,background:'#f0f3fa',overflowY:'auto',boxSizing:'border-box',padding:'max(64px, calc(env(safe-area-inset-top, 0px) + 12px)) 12px calc(env(safe-area-inset-bottom, 0px) + 12px)'}}>
-          <style>{`.ct-codigos-pro .btn{background:#1236CE;color:white;border:0;border-radius:10px;min-height:46px;box-shadow:none;white-space:normal;min-width:0}.ct-codigos-pro .btn:disabled{opacity:.45}.ct-codigos-pro .btn svg{width:100%;height:100%}.ct-codigos-pro .ct-excluir{background:#b32626;color:white}.ct-codigos-pro .ct-inativo{opacity:.58}`}</style>
+        {painel==='codigos' && <section className={'content-section ct-codigos-pro '+(['inicio','vincular','salvos','previa'].includes(abaCodigo)?'ct-links':'')} style={{position:'fixed',inset:0,zIndex:9999,background:'#f0f3fa',overflowY:'auto',boxSizing:'border-box',padding:'max(64px, calc(env(safe-area-inset-top, 0px) + 12px)) 12px calc(env(safe-area-inset-bottom, 0px) + 12px)'}}>
+          <style>{`.ct-codigos-pro .btn{background:#1236CE;color:white;border:0;border-radius:10px;min-height:46px;box-shadow:none;white-space:normal;min-width:0}.ct-codigos-pro .btn:disabled{opacity:.45}.ct-codigos-pro .btn svg{width:100%;height:100%}.ct-codigos-pro .ct-excluir{background:#b32626;color:white}.ct-codigos-pro .ct-inativo{opacity:.58}
+          .ct-links>div:first-of-type{background:white;padding:14px;box-sizing:border-box;gap:7px!important;border-radius:8px}
+          .ct-links [role=heading]{color:#1546c6!important;background:white!important;text-align:left!important;padding:6px 0!important}
+          .ct-links input:not([type=file]){border:0;border-bottom:1px solid #999;border-radius:0;background:white;color:#222}
+          .ct-links .btn{border-radius:7px;min-height:44px;background:#0648dc;font-size:13px}
+          .ct-links .ct-excluir{background:#cf192a}
+          .ct-links .lista-links{max-height:45vh;overflow:auto}
+          .ct-links .lista-links>div{border:0!important;border-bottom:1px solid #ddd!important;padding:7px 0!important;font-size:14px;overflow-wrap:anywhere}
+          .ct-links .lista-links>div>div{flex-shrink:0}
+          .ct-links .lista-links>div{flex:none}`}</style>
           <div style={{width:'100%',maxWidth:700,margin:'0 auto',display:'flex',flexDirection:'column',gap:10}}>
             <div role="heading" aria-level={2} style={{background:'#1236CE',color:'white',borderRadius:8,padding:'13px 8px',textAlign:'center',fontWeight:700,fontSize:18}}>
               {abaCodigo==='inicio'?'CENTRAL DE CÓDIGOS PRO':abaCodigo==='gerar'?'GERADOR DE CÓDIGOS':abaCodigo==='leitor'?'LEITOR UNIVERSAL':abaCodigo==='salvos'?'VÍNCULOS SALVOS':abaCodigo==='previa'?'PRÉVIA DA IMAGEM':'VÍNCULOS DE IMAGENS'}
@@ -2082,7 +2134,7 @@ function App() {
             </>}
             {abaCodigo==='salvos'&&<>
               <input style={{width:'100%',boxSizing:'border-box',fontSize:16,minHeight:46}} aria-label="Pesquisar vínculo" placeholder="Pesquisar código ou nome da imagem" value={buscaVinculos} onChange={e=>setBuscaVinculos(e.target.value)}/>
-              <div key={versaoVinculos} style={{display:'flex',flexDirection:'column',gap:8}}>
+              <div className="lista-links" key={versaoVinculos} style={{display:'flex',flexDirection:'column',gap:8}}>
                 {Object.entries(carregarCatalogoBmp()).sort(([a],[b])=>a.localeCompare(b)).filter(([chave,item])=>(chave+' '+nomeImagemVisivel(item.nome)).toLowerCase().includes(buscaVinculos.trim().toLowerCase())).map(([chave,item])=>
                   <div key={chave} style={{background:'white',border:'1px solid #d9e1ef',borderRadius:8,padding:10}}>
                     <p style={{overflowWrap:'anywhere',fontSize:14,color:'#333',margin:'0 0 8px'}}>{chave} → {nomeImagemVisivel(item.nome)}</p>
@@ -2092,6 +2144,11 @@ function App() {
                     </div>
                   </div>)}
                 {!Object.keys(carregarCatalogoBmp()).length&&<p>Nenhum vínculo salvo.</p>}
+              </div>
+              <input type="file" ref={entradaCatalogo} hidden accept=".json,application/json" onChange={importarCatalogo}/>
+              <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:6}}>
+                <button className="btn" disabled={enviando} onClick={()=>entradaCatalogo.current.click()}>IMPORTAR CATÁLOGO</button>
+                <button className="btn" disabled={enviando} onClick={exportarCatalogo}>EXPORTAR CATÁLOGO</button>
               </div>
               <p role="status" style={{margin:0,color:'#163d91',overflowWrap:'anywhere'}}>{resultadoCodigoBmp}</p>
               <button className="btn btn-full" onClick={()=>{setResultadoCodigoBmp('');setAbaCodigo('vincular')}}>VOLTAR</button>
